@@ -1,0 +1,25 @@
+node_modules/
+dist/
+data/
+.env
+.env.*
+!.env.example
+.DS_Store
+tsconfig.tsbuildinfo
+*.log
+
+# Compiled APK binaries (distribute via GitHub Releases instead of git history)
+*.apk
+*.aab
+
+# Android local build & machine-specific config
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.idea/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/

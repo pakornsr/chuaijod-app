@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --canvas: #111211;
+    --rail: #151615;
+    --surface: #1a1b1a;
+    --inset: #222422;
+    --line: rgba(255, 255, 255, 0.07);
+    --ink: #f2f1ed;
+    --ink-2: #9e9b93;
+    --ink-3: #6c6a64;
+    --income: #4cc38a;
+    --expense: #e87166;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Sukhumvit Set', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: var(--ink);
+    background-color: var(--canvas);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+  }
+}
+
+.font-mono-num {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.card-sheet {
+  background-color: #1a1b1a;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.068);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+@keyframes scanSweep {
+  0% {
+    transform: translateY(0%);
+  }
+  50% {
+    transform: translateY(380%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+.animate-scan-sweep {
+  animation: scanSweep 2.1s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #333533;
+  border-radius: 9999px;
+}
