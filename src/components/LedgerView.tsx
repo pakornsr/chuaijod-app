@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Calendar, Download, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Download, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { Category, Transaction } from '../types';
 import { api } from '../lib/api';
 import {
@@ -8,6 +8,7 @@ import {
   formatThaiMonthYear,
   formatThaiShortMonthYear,
 } from '../lib/format';
+import { BACK_PRIORITY, useBackHandler } from '../lib/backNav';
 import { CategoryIcon } from './CategoryIcon';
 import { BankBadge } from './BankBadge';
 
@@ -43,9 +44,22 @@ export function LedgerView({
   onGoToScan,
 }: LedgerViewProps) {
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
+  const [showFilters, setShowFilters] = useState(false);
+
+  const hasSecondaryFilter =
+    typeFilter !== 'all' || categoryFilter !== 'all' || onlyWithSlip;
+
+  // Auto-open filter drawer if user navigated here with an active category filter (e.g. from Dashboard)
+  useEffect(() => {
+    if (categoryFilter !== 'all') {
+      setShowFilters(true);
+    }
+  }, [categoryFilter]);
+
+  useBackHandler(showFilters, () => setShowFilters(false), BACK_PRIORITY.PANEL);
+
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
-  // Distinct months present in the loaded transactions (newest first)
   const monthOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const tx of transactions) {
@@ -69,7 +83,6 @@ export function LedgerView({
     return transactions.filter((tx) => tx.transaction_date.startsWith(effectiveMonth));
   }, [transactions, effectiveMonth]);
 
-  // Group into Months -> Dates (each month has its own income/expense/net summary!)
   const groupedByMonth = useMemo(() => {
     const monthMap = new Map<
       string,
@@ -131,47 +144,84 @@ export function LedgerView({
   }, [visibleTransactions]);
 
   const hasActiveFilters =
-    searchQuery.trim() !== '' ||
-    typeFilter !== 'all' ||
-    categoryFilter !== 'all' ||
-    onlyWithSlip ||
-    effectiveMonth !== 'all';
+    searchQuery.trim() !== '' || hasSecondaryFilter || effectiveMonth !== 'all';
 
   return (
     <div className="space-y-4">
-      {/* Search & Visual Filter Card */}
-      <div className="card-sheet space-y-3.5 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2">
+      {/* Compact Header + Search + Collapsible Filters */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2 px-0.5">
           <div>
-            <h1 className="text-[18px] font-bold tracking-[-0.02em] text-[#F2F1ED]">สมุดรายการ</h1>
-            <p className="text-[12px] text-[#8F8C84] tabular-nums">
+            <h1 className="hidden text-[18px] font-bold tracking-[-0.02em] text-[#F3F2EE] md:block">
+              รายการทั้งหมด
+            </h1>
+            <p className="text-[12px] text-[#8E8C85] tabular-nums">
               {visibleTransactions.length} รายการ · รับ{' '}
-              <span className="font-semibold text-[#4CC38A]">+{formatTHB(totals.income)}</span> · จ่าย{' '}
-              <span className="font-semibold text-[#F2F1ED]">−{formatTHB(totals.expense)}</span>
+              <span className="font-medium text-[#4CC38A]">+{formatTHB(totals.income)}</span> · จ่าย{' '}
+              <span className="font-medium text-[#F3F2EE]">−{formatTHB(totals.expense)}</span>
               {totals.transferCount > 0 && (
-                <span> · ไม่นับย้ายบัญชี {totals.transferCount}</span>
+                <span> · ย้ายบัญชี {totals.transferCount}</span>
               )}
             </p>
           </div>
           <button
             type="button"
             onClick={() => api.exportCsv()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#242624] px-3.5 py-2 text-[12px] font-semibold text-[#F2F1ED] transition hover:bg-[#2F312F]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#151615] px-3 py-1.5 text-[11.5px] font-medium text-[#C5C2BA] transition hover:bg-[#1E201E] hover:text-[#F3F2EE]"
           >
             <Download className="h-3.5 w-3.5" />
             CSV
           </button>
         </div>
 
-        {/* Month Selector Strip */}
+        {/* Single Clean Search Row + Filter Toggle */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#686660]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="ค้นหารายการ ร้านค้า ธนาคาร..."
+              className="w-full rounded-2xl border border-white/[0.06] bg-[#151615] py-2.5 pl-10 pr-9 text-[13.5px] text-[#F3F2EE] outline-none transition placeholder:text-[#5D5B55] focus:border-white/20"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => onSearchChange('')}
+                aria-label="ล้างคำค้นหา"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#686660] hover:text-[#F3F2EE]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-label="ตัวกรอง"
+            className={`relative flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-2xl border transition ${
+              showFilters || hasSecondaryFilter
+                ? 'border-white/20 bg-[#222422] text-[#F3F2EE]'
+                : 'border-white/[0.06] bg-[#151615] text-[#8E8C85] hover:text-[#F3F2EE]'
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            {hasSecondaryFilter && (
+              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#4CC38A]" />
+            )}
+          </button>
+        </div>
+
+        {/* Clean Horizontal Month Strip */}
         {monthOptions.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
               onClick={() => setSelectedMonth('all')}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[11.5px] font-medium transition ${
                 effectiveMonth === 'all'
-                  ? 'bg-[#F2F1ED] text-[#111211]'
-                  : 'bg-[#222422] text-[#9E9B93] hover:text-[#F2F1ED]'
+                  ? 'bg-[#F3F2EE] text-[#0D0E0D]'
+                  : 'border border-white/[0.06] bg-[#151615] text-[#8E8C85] hover:text-[#F3F2EE]'
               }`}
             >
               ทุกเดือน ({transactions.length})
@@ -180,10 +230,10 @@ export function LedgerView({
               <button
                 key={m.monthKey}
                 onClick={() => setSelectedMonth(m.monthKey)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold tabular-nums transition ${
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[11.5px] font-medium tabular-nums transition ${
                   effectiveMonth === m.monthKey
-                    ? 'bg-[#4CC38A] text-[#111211]'
-                    : 'bg-[#222422] text-[#9E9B93] hover:text-[#F2F1ED]'
+                    ? 'bg-[#F3F2EE] text-[#0D0E0D]'
+                    : 'border border-white/[0.06] bg-[#151615] text-[#8E8C85] hover:text-[#F3F2EE]'
                 }`}
               >
                 {formatThaiShortMonthYear(m.monthKey)} ({m.count})
@@ -192,122 +242,107 @@ export function LedgerView({
           </div>
         )}
 
-        {/* Search Input */}
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6C6A64]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="ค้นหารายการ, ร้านค้า, ธนาคาร..."
-            className="w-full rounded-2xl border border-white/[0.08] bg-[#222422] py-2.5 pl-10 pr-9 text-[13.5px] text-[#F2F1ED] outline-none transition placeholder:text-[#6C6A64] focus:border-white/30"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => onSearchChange('')}
-              aria-label="ล้างคำค้นหา"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6C6A64] hover:text-[#F2F1ED]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        {/* Collapsible Secondary Filters */}
+        {showFilters && (
+          <div className="card-sheet flex flex-wrap items-center gap-2 p-3.5">
+            <div className="inline-flex rounded-full bg-white/[0.04] p-0.5 text-[11.5px]">
+              {(
+                [
+                  ['all', 'ทั้งหมด'],
+                  ['expense', 'รายจ่าย'],
+                  ['income', 'รายรับ'],
+                  ['transfer', 'ย้ายบัญชี'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => onTypeFilterChange(id)}
+                  className={`rounded-full px-2.5 py-1 font-medium transition ${
+                    typeFilter === id
+                      ? 'bg-[#F3F2EE] text-[#0D0E0D]'
+                      : 'text-[#8E8C85] hover:text-[#F3F2EE]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
 
-        {/* Filter Chips */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-full bg-[#222422] p-0.5 text-[12px]">
-            {(
-              [
-                ['all', 'ทั้งหมด'],
-                ['expense', 'รายจ่าย'],
-                ['income', 'รายรับ'],
-                ['transfer', 'ย้ายบัญชี'],
-              ] as const
-            ).map(([id, label]) => (
+            <select
+              value={categoryFilter}
+              onChange={(e) => onCategoryFilterChange(e.target.value)}
+              className="rounded-full border border-white/[0.08] bg-[#1C1E1C] px-3 py-1.5 text-[11.5px] font-medium text-[#E5E4DF] outline-none"
+            >
+              <option value="all">ทุกหมวดหมู่</option>
+              <optgroup label="รายจ่าย">
+                {categories
+                  .filter((c) => c.type === 'expense')
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </optgroup>
+              <optgroup label="รายรับ">
+                {categories
+                  .filter((c) => c.type === 'income')
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </optgroup>
+              <optgroup label="ย้ายบัญชี (ไม่นับยอด)">
+                {categories
+                  .filter((c) => c.type === 'transfer')
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </optgroup>
+            </select>
+
+            <button
+              onClick={() => onOnlyWithSlipChange(!onlyWithSlip)}
+              className={`rounded-full px-3 py-1.5 text-[11.5px] font-medium transition ${
+                onlyWithSlip
+                  ? 'bg-[#F3F2EE] text-[#0D0E0D]'
+                  : 'border border-white/[0.08] bg-[#1C1E1C] text-[#8E8C85]'
+              }`}
+            >
+              มีสลิปแนบ
+            </button>
+
+            {hasActiveFilters && (
               <button
-                key={id}
-                onClick={() => onTypeFilterChange(id)}
-                className={`rounded-full px-3 py-1 font-semibold transition ${
-                  typeFilter === id ? 'bg-[#F2F1ED] text-[#111211]' : 'text-[#8F8C84] hover:text-[#F2F1ED]'
-                }`}
+                onClick={() => {
+                  onSearchChange('');
+                  onTypeFilterChange('all');
+                  onCategoryFilterChange('all');
+                  onOnlyWithSlipChange(false);
+                  setSelectedMonth('all');
+                }}
+                className="ml-auto text-[11.5px] font-medium text-[#8E8C85] underline underline-offset-2 hover:text-[#F3F2EE]"
               >
-                {label}
+                ล้างทั้งหมด
               </button>
-            ))}
+            )}
           </div>
-
-          <select
-            value={categoryFilter}
-            onChange={(e) => onCategoryFilterChange(e.target.value)}
-            className="rounded-full bg-[#222422] px-3 py-1.5 text-[12px] font-semibold text-[#D4D2CB] outline-none"
-          >
-            <option value="all">ทุกหมวดหมู่</option>
-            <optgroup label="รายจ่าย">
-              {categories
-                .filter((c) => c.type === 'expense')
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-            </optgroup>
-            <optgroup label="รายรับ">
-              {categories
-                .filter((c) => c.type === 'income')
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-            </optgroup>
-            <optgroup label="ย้ายบัญชี (ไม่นับยอด)">
-              {categories
-                .filter((c) => c.type === 'transfer')
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-            </optgroup>
-          </select>
-
-          <button
-            onClick={() => onOnlyWithSlipChange(!onlyWithSlip)}
-            className={`rounded-full px-3 py-1.5 text-[12px] font-semibold transition ${
-              onlyWithSlip ? 'bg-[#F2F1ED] text-[#111211]' : 'bg-[#222422] text-[#9E9B93]'
-            }`}
-          >
-            มีสลิปแนบ
-          </button>
-
-          {hasActiveFilters && (
-            <button
-              onClick={() => {
-                onSearchChange('');
-                onTypeFilterChange('all');
-                onCategoryFilterChange('all');
-                onOnlyWithSlipChange(false);
-                setSelectedMonth('all');
-              }}
-              className="text-[12px] font-medium text-[#8F8C84] underline underline-offset-2 hover:text-[#F2F1ED]"
-            >
-              ล้างตัวกรอง
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* Month-Separated Sections -> Day Cards */}
+      {/* Month-Separated Sections */}
       {loading ? (
-        <div className="card-sheet py-14 text-center text-[13px] text-[#6C6A64]">
+        <div className="card-sheet py-14 text-center text-[12.5px] text-[#5D5B55]">
           กำลังโหลดรายการ...
         </div>
       ) : groupedByMonth.length === 0 ? (
         <div className="card-sheet py-14 text-center">
-          <p className="text-[14.5px] font-semibold text-[#F2F1ED]">ไม่พบรายการที่ตรงเงื่อนไข</p>
+          <p className="text-[14px] font-medium text-[#F3F2EE]">ไม่พบรายการที่ตรงเงื่อนไข</p>
           <button
             onClick={onGoToScan}
-            className="mt-3 rounded-full bg-[#F2F1ED] px-4 py-2 text-[12.5px] font-bold text-[#111211]"
+            className="mt-3 rounded-full bg-[#F3F2EE] px-4 py-2 text-[12.5px] font-semibold text-[#0D0E0D]"
           >
             ไปสแกนสลิป
           </button>
@@ -315,42 +350,39 @@ export function LedgerView({
       ) : (
         <div className="space-y-6">
           {groupedByMonth.map((monthGroup) => (
-            <section key={monthGroup.monthKey} className="space-y-3">
-              {/* Month Summary Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#1D2320] px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-[#9E9B93]" />
-                  <h2 className="text-[14.5px] font-bold text-[#F2F1ED]">
+            <section key={monthGroup.monthKey} className="space-y-2">
+              {/* Minimal Typographic Month Heading */}
+              <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
+                <div className="flex items-baseline gap-2">
+                  <h2 className="text-[14.5px] font-semibold text-[#F3F2EE]">
                     {monthGroup.monthKey === 'unknown'
                       ? 'ไม่ระบุเดือน'
                       : formatThaiMonthYear(monthGroup.monthKey)}
                   </h2>
-                  <span className="rounded-full bg-white/[0.08] px-2 py-0.5 font-mono-num text-[11px] text-[#9E9B93]">
+                  <span className="font-mono-num text-[11px] text-[#686660]">
                     {monthGroup.totalCount}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 text-[12px] font-semibold tabular-nums">
+                <div className="flex items-center gap-3 text-[11.5px] font-medium tabular-nums">
                   {monthGroup.income > 0 && (
                     <span className="text-[#4CC38A]">+{formatTHB(monthGroup.income)}</span>
                   )}
                   {monthGroup.expense > 0 && (
-                    <span className="text-[#E87166]">−{formatTHB(monthGroup.expense)}</span>
+                    <span className="text-[#8E8C85]">−{formatTHB(monthGroup.expense)}</span>
                   )}
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11.5px] ${
-                      monthGroup.net >= 0
-                        ? 'bg-[#163626] text-[#6EE7B7]'
-                        : 'bg-[#3A1F1F] text-[#FCA5A5]'
+                    className={`font-semibold ${
+                      monthGroup.net >= 0 ? 'text-[#4CC38A]' : 'text-[#E87166]'
                     }`}
                   >
-                    สุทธิ {formatTHB(monthGroup.net, { showSign: true })}
+                    {formatTHB(monthGroup.net, { showSign: true })}
                   </span>
                 </div>
               </div>
 
-              {/* Day Cards Inside This Month */}
-              <div className="space-y-3">
+              {/* Unified Month Card with Clean Day Dividers */}
+              <div className="card-sheet overflow-hidden divide-y divide-white/[0.06]">
                 {monthGroup.dayEntries.map(([dateKey, items]) => {
                   const dayNet = items.reduce(
                     (acc, t) =>
@@ -359,35 +391,33 @@ export function LedgerView({
                   );
                   const hasCountedItems = items.some((t) => t.type !== 'transfer');
                   return (
-                    <div key={dateKey} className="card-sheet overflow-hidden">
-                      <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#151615] px-4 py-2.5 text-[12px]">
-                        <span className="font-bold text-[#C5C2BA]">{formatThaiDateGroup(dateKey)}</span>
-                        <span className="font-mono-num font-semibold text-[#8F8C84]">
+                    <div key={dateKey}>
+                      <div className="flex items-center justify-between bg-white/[0.02] px-4 py-2 text-[11.5px]">
+                        <span className="font-medium text-[#8E8C85]">{formatThaiDateGroup(dateKey)}</span>
+                        <span className="font-mono-num text-[#686660]">
                           {hasCountedItems ? formatTHB(dayNet, { showSign: true }) : 'ไม่นับยอด'}
                         </span>
                       </div>
 
-                      <div className="divide-y divide-white/[0.05] px-2 py-1">
+                      <div className="divide-y divide-white/[0.04] px-2 py-0.5">
                         {items.map((tx) => {
                           const cat = catMap.get(tx.category_id);
                           return (
                             <button
                               key={tx.id}
                               onClick={() => onSelectTransaction(tx)}
-                              className="flex w-full items-center justify-between gap-3 rounded-2xl px-2.5 py-3 text-left transition hover:bg-[#222422]"
+                              className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-3 text-left transition hover:bg-white/[0.03]"
                             >
                               <div className="flex min-w-0 items-center gap-3">
-                                <CategoryIcon icon={cat?.icon || 'tag'} color={cat?.color || '#9E9B93'} size="md" />
+                                <CategoryIcon icon={cat?.icon || 'tag'} color={cat?.color || '#8E8C85'} size="sm" />
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5">
-                                    <p className="truncate text-[14px] font-semibold text-[#F2F1ED]">{tx.title}</p>
+                                    <p className="truncate text-[13.5px] font-medium text-[#F3F2EE]">{tx.title}</p>
                                     {tx.type === 'transfer' && (
-                                      <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-medium text-[#9E9B93]">
-                                        ไม่นับยอด
-                                      </span>
+                                      <span className="shrink-0 text-[10.5px] text-[#7D7B74]">(ไม่นับยอด)</span>
                                     )}
                                   </div>
-                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#8F8C84]">
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#7D7B74]">
                                     <span>{cat?.name || tx.category_id}</span>
                                     {tx.transaction_time !== '00:00' && (
                                       <span className="font-mono-num">· {tx.transaction_time}</span>
@@ -402,16 +432,16 @@ export function LedgerView({
                                   <img
                                     src={tx.slip_image_url}
                                     alt="สลิป"
-                                    className="h-9 w-7 rounded-lg border border-white/10 object-cover"
+                                    className="h-8 w-6 rounded-md ring-1 ring-white/10 object-cover"
                                   />
                                 )}
                                 <span
-                                  className={`text-[14.5px] font-bold tabular-nums ${
+                                  className={`text-[14px] font-semibold tabular-nums ${
                                     tx.type === 'income'
                                       ? 'text-[#4CC38A]'
                                       : tx.type === 'transfer'
-                                        ? 'text-[#8F8C84]'
-                                        : 'text-[#F2F1ED]'
+                                        ? 'text-[#7D7B74]'
+                                        : 'text-[#F3F2EE]'
                                   }`}
                                 >
                                   {tx.type === 'income' ? '+' : tx.type === 'transfer' ? '⇄ ' : '−'}

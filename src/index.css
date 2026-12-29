@@ -3,14 +3,14 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --canvas: #111211;
-    --rail: #151615;
-    --surface: #1a1b1a;
-    --inset: #222422;
-    --line: rgba(255, 255, 255, 0.07);
-    --ink: #f2f1ed;
-    --ink-2: #9e9b93;
-    --ink-3: #6c6a64;
+    --canvas: #0d0e0d;
+    --rail: #111211;
+    --surface: #151615;
+    --inset: #1c1e1c;
+    --line: rgba(255, 255, 255, 0.06);
+    --ink: #f3f2ee;
+    --ink-2: #8e8c85;
+    --ink-3: #5d5b55;
     --income: #4cc38a;
     --expense: #e87166;
   }
@@ -27,6 +27,7 @@
   body {
     background-color: var(--canvas);
     color: var(--ink);
+    overscroll-behavior-y: none;
   }
 }
 
@@ -40,7 +41,7 @@
 }
 
 .safe-top {
-  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-top: max(0.625rem, env(safe-area-inset-top));
 }
 
 .safe-bottom {
@@ -48,10 +49,17 @@
 }
 
 .card-sheet {
-  background-color: #1a1b1a;
-  border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.068);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  background-color: #151615;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 input[type='number']::-webkit-inner-spin-button,
@@ -75,18 +83,33 @@ input[type='number'] {
   }
 }
 
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-scan-sweep {
   animation: scanSweep 2.1s ease-in-out infinite;
 }
 
+.animate-sheet-up {
+  animation: sheetUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #333533;
+  background: #2b2d2b;
   border-radius: 9999px;
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, Check, Download, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronLeft, Download, Plus, Trash2, X } from 'lucide-react';
 import type { AppSettings, Category, MerchantRule, ScanEngine, TransactionType } from '../types';
 import { api } from '../lib/api';
+import { BACK_PRIORITY, useBackHandler } from '../lib/backNav';
 
 interface SettingsModalProps {
   open: boolean;
@@ -25,7 +26,7 @@ const COLOR_PRESETS = [
   '#E87166',
   '#0891B2',
   '#6366F1',
-  '#8F8C84',
+  '#8E8C85',
 ];
 
 export function SettingsModal({
@@ -62,6 +63,8 @@ export function SettingsModal({
   const [ruleCatId, setRuleCatId] = useState('food');
 
   const [confirmClear, setConfirmClear] = useState(false);
+
+  useBackHandler(open, onClose, BACK_PRIORITY.MODAL);
 
   useEffect(() => {
     if (!open || !settings) return;
@@ -219,22 +222,38 @@ export function SettingsModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="ตั้งค่า ช่วยจด"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[26px] border border-white/10 bg-[#1A1B1A] text-[#F2F1ED] shadow-2xl"
+        className="animate-sheet-up safe-bottom flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[24px] border border-white/[0.08] bg-[#151615] text-[#F3F2EE] shadow-2xl sm:max-h-[88vh] sm:max-w-2xl sm:rounded-[22px]"
       >
+        {/* Mobile grabber bar */}
+        <div className="flex justify-center pt-2.5 sm:hidden">
+          <span className="h-1 w-9 rounded-full bg-white/15" />
+        </div>
+
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
-          <h3 className="text-[15px] font-bold text-[#F2F1ED]">ตั้งค่า</h3>
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3 sm:px-5 sm:py-3.5">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="ย้อนกลับ"
+              className="-ml-1.5 flex h-8 w-8 items-center justify-center rounded-full text-[#9E9B93] hover:bg-white/[0.06] hover:text-[#F3F2EE] sm:hidden"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <h3 className="text-[15px] font-semibold text-[#F3F2EE]">ตั้งค่า</h3>
+          </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="ปิดการตั้งค่า"
-            className="rounded-full p-1.5 text-[#8F8C84] transition hover:bg-white/[0.08] hover:text-[#F2F1ED]"
+            className="hidden rounded-full p-1.5 text-[#8E8C85] transition hover:bg-white/[0.08] hover:text-[#F3F2EE] sm:inline-flex"
           >
             <X className="h-4 w-4" />
           </button>
@@ -244,7 +263,7 @@ export function SettingsModal({
         <div className="flex gap-6 border-b border-white/[0.06] px-5">
           {(
             [
-              ['general', 'บัญชีและการอ่านสลิป'],
+              ['general', 'บัญชีและสลิป'],
               ['categories', 'หมวดหมู่และกฎ'],
               ['data', 'จัดการข้อมูล'],
             ] as const
@@ -254,28 +273,27 @@ export function SettingsModal({
               onClick={() => setTab(id)}
               className={`relative py-3 text-[12.5px] transition ${
                 tab === id
-                  ? 'font-semibold text-[#F2F1ED]'
-                  : 'text-[#8F8C84] hover:text-[#F2F1ED]'
+                  ? 'font-semibold text-[#F3F2EE]'
+                  : 'text-[#7D7B74] hover:text-[#F3F2EE]'
               }`}
             >
               {label}
-              {tab === id && <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#F2F1ED]" />}
+              {tab === id && <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#F3F2EE]" />}
             </button>
           ))}
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+        <div className="flex-1 overflow-y-auto p-4 pb-8 sm:p-6">
           {tab === 'general' && (
-            <form onSubmit={handleSaveGeneral} className="space-y-6">
+            <form onSubmit={handleSaveGeneral} className="space-y-5">
               {/* Account Names — income/expense + self-transfer exclusion */}
-              <div className="rounded-2xl border border-white/[0.06] bg-[#222422] p-4">
-                <h4 className="text-[13.5px] font-semibold text-[#F2F1ED]">
-                  ชื่อบัญชีของคุณ (แยกรายรับ และไม่นับย้ายบัญชีตัวเอง)
+              <div className="rounded-2xl border border-white/[0.06] bg-[#1C1E1C] p-4">
+                <h4 className="text-[13px] font-semibold text-[#F3F2EE]">
+                  ชื่อบัญชีของคุณ (แยกรายรับ / ตัดย้ายบัญชีตัวเอง)
                 </h4>
-                <p className="mt-1 text-[12px] leading-relaxed text-[#9E9B93]">
-                  • ถ้าชื่อตรงทั้งฝั่งผู้โอนและผู้รับ → ตัดเป็น<span className="font-semibold text-[#F2F1ED]">ย้ายบัญชีตัวเอง (ไม่นับยอด)</span>
-                  <br />• ถ้าชื่อตรงเฉพาะฝั่งผู้รับ → จัดเป็น<span className="font-semibold text-[#4CC38A]">รายรับ</span>อัตโนมัติ
+                <p className="mt-1 text-[11.5px] leading-relaxed text-[#8E8C85]">
+                  ตรงทั้งผู้โอนและผู้รับ → ย้ายบัญชีตัวเอง (ไม่นับยอด) · ตรงเฉพาะผู้รับ → รายรับอัตโนมัติ
                 </p>
                 <div className="mt-3 flex gap-2">
                   <input
@@ -289,29 +307,29 @@ export function SettingsModal({
                       }
                     }}
                     placeholder="ใส่ชื่อจริงไทย/อังกฤษ เช่น สมชาย, Somchai"
-                    className="flex-1 rounded-xl border border-white/[0.08] bg-[#161716] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none placeholder:text-[#6C6A64] focus:border-white/30"
+                    className="flex-1 rounded-xl border border-white/[0.06] bg-[#141514] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none placeholder:text-[#5D5B55] focus:border-white/25"
                   />
                   <button
                     type="button"
                     onClick={addAccountName}
-                    className="inline-flex items-center gap-1 rounded-xl bg-[#2E302E] px-3.5 py-2 text-[12px] font-semibold text-[#F2F1ED] hover:bg-[#3A3C3A]"
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#2A2C2A] px-3 py-2 text-[12px] font-medium text-[#F3F2EE] hover:bg-[#343634]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     เพิ่ม
                   </button>
                 </div>
                 {accountNames.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {accountNames.map((n) => (
                       <span
                         key={n}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#161716] px-3 py-1 text-[12px] font-medium text-[#F2F1ED]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#141514] px-3 py-1 text-[12px] text-[#F3F2EE]"
                       >
                         {n}
                         <button
                           type="button"
                           onClick={() => setAccountNames(accountNames.filter((x) => x !== n))}
-                          className="text-[#8F8C84] hover:text-[#E87166]"
+                          className="text-[#7D7B74] hover:text-[#E87166]"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -322,14 +340,12 @@ export function SettingsModal({
 
                 {/* Own Account Last 4 Digits */}
                 <div className="mt-4 border-t border-white/[0.06] pt-4">
-                  <h5 className="text-[12.5px] font-semibold text-[#F2F1ED]">
+                  <h5 className="text-[12.5px] font-semibold text-[#F3F2EE]">
                     เลขท้ายบัญชีของฉัน (3–4 หลักบนสลิป)
                   </h5>
-                  <p className="mt-0.5 text-[11.5px] text-[#8F8C84]">
-                    เช่น <span className="font-mono-num text-[#C5C2BA]">1234</span> จาก{' '}
-                    <span className="font-mono-num">XXX-X-XX123-4</span> หรือ{' '}
-                    <span className="font-mono-num text-[#C5C2BA]">5678</span> จาก{' '}
-                    <span className="font-mono-num">xxx-x-x5678-x</span> (หรือกดปุ่ม “⇄ ย้ายบัญชี” บนการ์ดสลิปให้จำอัตโนมัติ)
+                  <p className="mt-0.5 text-[11.5px] text-[#7D7B74]">
+                    เช่น <span className="font-mono-num text-[#C5C2BA]">1234</span> หรือ{' '}
+                    <span className="font-mono-num text-[#C5C2BA]">5678</span> (หรือกด “ย้ายบัญชี” บนการ์ดสลิปให้จำอัตโนมัติ)
                   </p>
                   <div className="mt-2.5 flex gap-2">
                     <input
@@ -343,13 +359,13 @@ export function SettingsModal({
                           addAccountNum();
                         }
                       }}
-                      placeholder="เลขท้าย 4 หลัก เช่น 1234, 5678"
-                      className="flex-1 rounded-xl border border-white/[0.08] bg-[#161716] px-3 py-2 font-mono-num text-[12.5px] text-[#F2F1ED] outline-none placeholder:text-[#6C6A64] focus:border-white/30"
+                      placeholder="เลขท้าย 4 หลัก เช่น 1234"
+                      className="flex-1 rounded-xl border border-white/[0.06] bg-[#141514] px-3 py-2 font-mono-num text-[12.5px] text-[#F3F2EE] outline-none placeholder:text-[#5D5B55] focus:border-white/25"
                     />
                     <button
                       type="button"
                       onClick={addAccountNum}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#2E302E] px-3.5 py-2 text-[12px] font-semibold text-[#F2F1ED] hover:bg-[#3A3C3A]"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#2A2C2A] px-3 py-2 text-[12px] font-medium text-[#F3F2EE] hover:bg-[#343634]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       เพิ่ม
@@ -360,13 +376,13 @@ export function SettingsModal({
                       {ownAccountNums.map((num) => (
                         <span
                           key={num}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#161716] px-3 py-1 font-mono-num text-[12px] font-medium text-[#F2F1ED]"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#141514] px-3 py-1 font-mono-num text-[12px] text-[#F3F2EE]"
                         >
                           ••••{num}
                           <button
                             type="button"
                             onClick={() => setOwnAccountNums(ownAccountNums.filter((x) => x !== num))}
-                            className="text-[#8F8C84] hover:text-[#E87166]"
+                            className="text-[#7D7B74] hover:text-[#E87166]"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -378,17 +394,17 @@ export function SettingsModal({
               </div>
 
               {/* Gemini API Key */}
-              <div className="border-t border-white/[0.06] pt-5">
+              <div className="border-t border-white/[0.06] pt-4">
                 <div className="flex items-baseline justify-between">
-                  <h4 className="text-[13px] font-semibold text-[#F2F1ED]">Google Gemini API Key</h4>
+                  <h4 className="text-[13px] font-semibold text-[#F3F2EE]">Google Gemini API Key</h4>
                   {settings?.has_gemini_key && (
                     <span className="font-mono-num text-[11px] text-[#4CC38A]">
                       เชื่อมต่อแล้ว ({settings.gemini_key_masked})
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-[12px] text-[#8F8C84]">
-                  ใส่ API Key เพื่อช่วยอ่านสลิปภาษาไทยแม่นยำขึ้น หากไม่ใส่ ระบบจะอ่านด้วย ML Kit + Thai OCR บนเครื่อง 100% ออฟไลน์
+                <p className="mt-1 text-[11.5px] text-[#7D7B74]">
+                  ไม่บังคับ — หากไม่ใส่ ระบบจะอ่านสลิปด้วย ML Kit + Thai OCR บนเครื่อง 100% ออฟไลน์
                 </p>
                 <div className="mt-2.5 flex gap-2">
                   <input
@@ -398,13 +414,13 @@ export function SettingsModal({
                     placeholder={
                       settings?.has_gemini_key ? 'ใส่ Key ใหม่เพื่อแทนที่...' : 'วาง AIza... API Key ที่นี่'
                     }
-                    className="flex-1 rounded-xl border border-white/[0.08] bg-[#222422] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none placeholder:text-[#6C6A64] focus:border-white/30"
+                    className="flex-1 rounded-xl border border-white/[0.06] bg-[#1C1E1C] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none placeholder:text-[#5D5B55] focus:border-white/25"
                   />
                   {settings?.gemini_key_source === 'settings' && (
                     <button
                       type="button"
                       onClick={handleClearKey}
-                      className="rounded-xl border border-[#E87166]/30 bg-[#3A1F1F] px-3 py-2 text-[12px] font-semibold text-[#E87166]"
+                      className="rounded-xl border border-[#E87166]/30 bg-[#3A1F1F]/60 px-3 py-2 text-[12px] font-medium text-[#E87166]"
                     >
                       ลบ Key
                     </button>
@@ -413,15 +429,15 @@ export function SettingsModal({
               </div>
 
               {/* Engine & Monthly Budget */}
-              <div className="grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-[#C5C2BA]">
+                  <label className="mb-1.5 block text-[12px] font-medium text-[#C5C2BA]">
                     โหมดการอ่านสลิป
                   </label>
                   <select
                     value={engine}
                     onChange={(e) => setEngine(e.target.value as ScanEngine)}
-                    className="w-full rounded-xl border border-white/[0.08] bg-[#222422] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none focus:border-white/30"
+                    className="w-full rounded-xl border border-white/[0.06] bg-[#1C1E1C] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none focus:border-white/25"
                   >
                     <option value="auto">อัตโนมัติ (ใช้ Gemini ถ้ามี Key)</option>
                     <option value="gemini">ใช้ Gemini เสมอ</option>
@@ -429,7 +445,7 @@ export function SettingsModal({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-[#C5C2BA]">
+                  <label className="mb-1.5 block text-[12px] font-medium text-[#C5C2BA]">
                     งบรายจ่ายต่อเดือน (บาท)
                   </label>
                   <input
@@ -439,7 +455,7 @@ export function SettingsModal({
                     value={budgetDraft}
                     onChange={(e) => setBudgetDraft(e.target.value)}
                     placeholder="ไม่บังคับ เช่น 25000"
-                    className="w-full rounded-xl border border-white/[0.08] bg-[#222422] px-3 py-2 text-[12.5px] text-[#F2F1ED] tabular-nums outline-none placeholder:text-[#6C6A64] focus:border-white/30"
+                    className="w-full rounded-xl border border-white/[0.06] bg-[#1C1E1C] px-3 py-2 text-[12.5px] text-[#F3F2EE] tabular-nums outline-none placeholder:text-[#5D5B55] focus:border-white/25"
                   />
                 </div>
               </div>
@@ -448,7 +464,7 @@ export function SettingsModal({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-[#F2F1ED] px-5 py-2.5 text-[13px] font-bold text-[#111211] hover:bg-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#F3F2EE] px-5 py-2.5 text-[13px] font-semibold text-[#0D0E0D] hover:bg-white disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
                   บันทึกการตั้งค่า
@@ -458,12 +474,12 @@ export function SettingsModal({
           )}
 
           {tab === 'categories' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <form
                 onSubmit={handleAddCategory}
-                className="space-y-3 rounded-2xl border border-white/[0.06] bg-[#222422] p-4"
+                className="space-y-3 rounded-2xl border border-white/[0.06] bg-[#1C1E1C] p-4"
               >
-                <h4 className="text-[12.5px] font-semibold text-[#F2F1ED]">เพิ่มหมวดหมู่ใหม่</h4>
+                <h4 className="text-[12.5px] font-semibold text-[#F3F2EE]">เพิ่มหมวดหมู่ใหม่</h4>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <input
                     type="text"
@@ -471,12 +487,12 @@ export function SettingsModal({
                     value={catName}
                     onChange={(e) => setCatName(e.target.value)}
                     placeholder="ชื่อหมวดหมู่ เช่น สัตว์เลี้ยง"
-                    className="rounded-xl border border-white/[0.08] bg-[#161716] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none placeholder:text-[#6C6A64] focus:border-white/30 sm:col-span-2"
+                    className="rounded-xl border border-white/[0.06] bg-[#141514] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none placeholder:text-[#5D5B55] focus:border-white/25 sm:col-span-2"
                   />
                   <select
                     value={catType}
                     onChange={(e) => setCatType(e.target.value as TransactionType)}
-                    className="rounded-xl border border-white/[0.08] bg-[#161716] px-2.5 py-2 text-[12.5px] text-[#F2F1ED] outline-none"
+                    className="rounded-xl border border-white/[0.06] bg-[#141514] px-2.5 py-2 text-[12.5px] text-[#F3F2EE] outline-none"
                   >
                     <option value="expense">รายจ่าย</option>
                     <option value="income">รายรับ</option>
@@ -486,8 +502,8 @@ export function SettingsModal({
                   type="text"
                   value={catKeywords}
                   onChange={(e) => setCatKeywords(e.target.value)}
-                  placeholder="คีย์เวิร์ดช่วยจำแนก (คั่นด้วยจุลภาค) เช่น pet, แมว, อาหารหมา"
-                  className="w-full rounded-xl border border-white/[0.08] bg-[#161716] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none placeholder:text-[#6C6A64] focus:border-white/30"
+                  placeholder="คีย์เวิร์ดช่วยจำแนก (คั่นด้วยจุลภาค) เช่น pet, แมว"
+                  className="w-full rounded-xl border border-white/[0.06] bg-[#141514] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none placeholder:text-[#5D5B55] focus:border-white/25"
                 />
                 <div className="flex items-center justify-between pt-1">
                   <div className="flex items-center gap-2">
@@ -497,7 +513,7 @@ export function SettingsModal({
                         type="button"
                         onClick={() => setCatColor(c)}
                         className={`h-4 w-4 rounded-full ${
-                          catColor === c ? 'ring-2 ring-[#F2F1ED] ring-offset-2 ring-offset-[#222422]' : ''
+                          catColor === c ? 'ring-2 ring-[#F3F2EE] ring-offset-2 ring-offset-[#1C1E1C]' : ''
                         }`}
                         style={{ backgroundColor: c }}
                       />
@@ -505,7 +521,7 @@ export function SettingsModal({
                   </div>
                   <button
                     type="submit"
-                    className="rounded-xl bg-[#F2F1ED] px-3.5 py-1.5 text-[12px] font-bold text-[#111211] hover:bg-white"
+                    className="rounded-xl bg-[#F3F2EE] px-3.5 py-1.5 text-[12px] font-semibold text-[#0D0E0D] hover:bg-white"
                   >
                     เพิ่มหมวดหมู่
                   </button>
@@ -514,14 +530,14 @@ export function SettingsModal({
 
               {categories.some((c) => !c.is_default) && (
                 <div>
-                  <h4 className="mb-2 text-[12px] font-semibold text-[#9E9B93]">หมวดหมู่ที่สร้างเอง</h4>
+                  <h4 className="mb-2 text-[12px] font-medium text-[#8E8C85]">หมวดหมู่ที่สร้างเอง</h4>
                   <div className="flex flex-wrap gap-2">
                     {categories
                       .filter((c) => !c.is_default)
                       .map((c) => (
                         <span
                           key={c.id}
-                          className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#222422] px-3 py-1 text-[12px] text-[#F2F1ED]"
+                          className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#1C1E1C] px-3 py-1 text-[12px] text-[#F3F2EE]"
                         >
                           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} />
                           {c.name}
@@ -530,7 +546,7 @@ export function SettingsModal({
                               await api.deleteCategory(c.id);
                               onCategoriesChanged();
                             }}
-                            className="text-[#8F8C84] hover:text-[#E87166]"
+                            className="text-[#7D7B74] hover:text-[#E87166]"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -540,10 +556,10 @@ export function SettingsModal({
                 </div>
               )}
 
-              <div className="border-t border-white/[0.06] pt-5">
-                <h4 className="text-[13px] font-semibold text-[#F2F1ED]">กฎจำแนกร้านค้าและผู้โอน</h4>
-                <p className="mt-0.5 text-[12px] text-[#8F8C84]">
-                  เมื่อสลิปมีคำที่ตั้งไว้ ระบบจะจัดลงหมวดหมู่ที่กำหนดให้ทันที (เลือก “ย้ายบัญชี” เพื่อตัดออกจากยอดได้)
+              <div className="border-t border-white/[0.06] pt-4">
+                <h4 className="text-[13px] font-semibold text-[#F3F2EE]">กฎจำแนกร้านค้าและผู้โอน</h4>
+                <p className="mt-0.5 text-[11.5px] text-[#7D7B74]">
+                  เมื่อสลิปมีคำที่ตั้งไว้ ระบบจะจัดลงหมวดหมู่ให้อัตโนมัติ
                 </p>
 
                 <form onSubmit={handleAddRule} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-12">
@@ -553,7 +569,7 @@ export function SettingsModal({
                     value={rulePattern}
                     onChange={(e) => setRulePattern(e.target.value)}
                     placeholder="คำที่พบบนสลิป เช่น starbucks, dime"
-                    className="rounded-xl border border-white/[0.08] bg-[#222422] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none placeholder:text-[#6C6A64] focus:border-white/30 sm:col-span-5"
+                    className="rounded-xl border border-white/[0.06] bg-[#1C1E1C] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none placeholder:text-[#5D5B55] focus:border-white/25 sm:col-span-5"
                   />
                   <select
                     value={ruleType}
@@ -563,7 +579,7 @@ export function SettingsModal({
                       const first = categories.find((c) => c.type === t);
                       if (first) setRuleCatId(first.id);
                     }}
-                    className="rounded-xl border border-white/[0.08] bg-[#222422] px-2 py-2 text-[12px] text-[#F2F1ED] sm:col-span-2"
+                    className="rounded-xl border border-white/[0.06] bg-[#1C1E1C] px-2 py-2 text-[12px] text-[#F3F2EE] sm:col-span-2"
                   >
                     <option value="expense">รายจ่าย</option>
                     <option value="income">รายรับ</option>
@@ -572,7 +588,7 @@ export function SettingsModal({
                   <select
                     value={ruleCatId}
                     onChange={(e) => setRuleCatId(e.target.value)}
-                    className="rounded-xl border border-white/[0.08] bg-[#222422] px-2 py-2 text-[12px] text-[#F2F1ED] sm:col-span-3"
+                    className="rounded-xl border border-white/[0.06] bg-[#1C1E1C] px-2 py-2 text-[12px] text-[#F3F2EE] sm:col-span-3"
                   >
                     {categories
                       .filter((c) => c.type === ruleType)
@@ -584,29 +600,29 @@ export function SettingsModal({
                   </select>
                   <button
                     type="submit"
-                    className="rounded-xl bg-[#F2F1ED] px-3 py-2 text-[12px] font-bold text-[#111211] hover:bg-white sm:col-span-2"
+                    className="rounded-xl bg-[#F3F2EE] px-3 py-2 text-[12px] font-semibold text-[#0D0E0D] hover:bg-white sm:col-span-2"
                   >
                     เพิ่มกฎ
                   </button>
                 </form>
 
                 {rules.length > 0 ? (
-                  <div className="mt-3 divide-y divide-white/[0.06] border-y border-white/[0.06]">
+                  <div className="mt-3 divide-y divide-white/[0.05] border-y border-white/[0.05]">
                     {rules.map((r) => {
                       const cat = catMap.get(r.category_id);
                       return (
                         <div key={r.id} className="flex items-center justify-between py-2.5 text-[12.5px]">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono-num text-[#F2F1ED]">{r.pattern}</span>
-                            <span className="text-[#6C6A64]">→</span>
-                            <span className="text-[#9E9B93]">{cat?.name || r.category_id}</span>
+                            <span className="font-mono-num text-[#F3F2EE]">{r.pattern}</span>
+                            <span className="text-[#5D5B55]">→</span>
+                            <span className="text-[#8E8C85]">{cat?.name || r.category_id}</span>
                           </div>
                           <button
                             onClick={async () => {
                               await api.deleteRule(r.id);
                               onRulesChanged();
                             }}
-                            className="text-[#6C6A64] hover:text-[#E87166]"
+                            className="text-[#5D5B55] hover:text-[#E87166]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -615,7 +631,7 @@ export function SettingsModal({
                     })}
                   </div>
                 ) : (
-                  <p className="mt-3 text-[12px] text-[#6C6A64]">ยังไม่มีกฎที่บันทึกไว้</p>
+                  <p className="mt-3 text-[12px] text-[#5D5B55]">ยังไม่มีกฎที่บันทึกไว้</p>
                 )}
               </div>
             </div>
@@ -623,67 +639,67 @@ export function SettingsModal({
 
           {tab === 'data' && (
             <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex items-center justify-between gap-4 py-3.5">
                 <div>
-                  <p className="text-[13px] font-semibold text-[#F2F1ED]">
-                    ตรวจและแยกย้ายบัญชีตัวเองจากรายการเดิม
+                  <p className="text-[13px] font-medium text-[#F3F2EE]">
+                    แยกย้ายบัญชีตัวเองจากรายการเดิม
                   </p>
-                  <p className="mt-0.5 text-[12px] text-[#8F8C84]">
-                    สแกนรายการที่บันทึกไว้แล้ว เพื่อปรับรายการโอนระหว่างบัญชีของฉันให้ไม่นับยอดอัตโนมัติ
+                  <p className="mt-0.5 text-[11.5px] text-[#7D7B74]">
+                    ปรับรายการโอนระหว่างบัญชีของฉันให้ไม่นับยอดอัตโนมัติ
                   </p>
                 </div>
                 <button
                   type="button"
                   disabled={reclassifying}
                   onClick={handleReclassifyExisting}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-[#242624] px-3.5 py-2 text-[12px] font-semibold text-[#F2F1ED] hover:bg-[#2F312F] disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#1C1E1C] px-3 py-2 text-[12px] font-medium text-[#F3F2EE] hover:bg-[#262826] disabled:opacity-50"
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
-                  {reclassifying ? 'กำลังตรวจ...' : 'ตรวจรายการเดิม'}
+                  {reclassifying ? 'กำลังตรวจ...' : 'ตรวจรายการ'}
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex items-center justify-between gap-4 py-3.5">
                 <div>
-                  <p className="text-[13px] font-semibold text-[#F2F1ED]">
-                    จัดหมวดรายการสลิปเดิมใหม่ให้แม่นขึ้น
+                  <p className="text-[13px] font-medium text-[#F3F2EE]">
+                    จัดหมวดรายการสลิปเดิมใหม่
                   </p>
-                  <p className="mt-0.5 text-[12px] text-[#8F8C84]">
-                    แก้รายการที่เคยถูกจัดเป็นค่าน้ำค่าไฟผิดพลาด โดยรายการที่ไม่แน่ใจจะจัดไว้ที่ “รายจ่ายอื่นๆ”
+                  <p className="mt-0.5 text-[11.5px] text-[#7D7B74]">
+                    รายการที่ไม่แน่ใจจะถูกจัดไว้ที่ “รายจ่ายอื่นๆ”
                   </p>
                 </div>
                 <button
                   type="button"
                   disabled={recategorizing}
                   onClick={handleRecategorizeAll}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-[#242624] px-3.5 py-2 text-[12px] font-semibold text-[#F2F1ED] hover:bg-[#2F312F] disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#1C1E1C] px-3 py-2 text-[12px] font-medium text-[#F3F2EE] hover:bg-[#262826] disabled:opacity-50"
                 >
                   {recategorizing ? 'กำลังจัดหมวด...' : 'จัดหมวดใหม่'}
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex items-center justify-between gap-4 py-3.5">
                 <div>
-                  <p className="text-[13px] font-semibold text-[#F2F1ED]">ส่งออกข้อมูลเป็นไฟล์ CSV</p>
-                  <p className="mt-0.5 text-[12px] text-[#8F8C84]">
-                    รองรับภาษาไทย เปิดได้ทันทีใน Excel และ Google Sheets
+                  <p className="text-[13px] font-medium text-[#F3F2EE]">ส่งออกข้อมูลเป็นไฟล์ CSV</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#7D7B74]">
+                    รองรับภาษาไทย เปิดได้ใน Excel และ Google Sheets
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => api.exportCsv()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-[#242624] px-3.5 py-2 text-[12px] font-semibold text-[#F2F1ED] hover:bg-[#2F312F]"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#1C1E1C] px-3 py-2 text-[12px] font-medium text-[#F3F2EE] hover:bg-[#262826]"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Export CSV
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex items-center justify-between gap-4 py-3.5">
                 <div>
-                  <p className="text-[13px] font-semibold text-[#F2F1ED]">ใส่ข้อมูลตัวอย่าง (14 รายการ)</p>
-                  <p className="mt-0.5 text-[12px] text-[#8F8C84]">
-                    สร้างรายการตัวอย่างเพื่อทดลองดูกราฟและการจัดหมวดหมู่
+                  <p className="text-[13px] font-medium text-[#F3F2EE]">ใส่ข้อมูลตัวอย่าง (14 รายการ)</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#7D7B74]">
+                    สร้างรายการตัวอย่างเพื่อทดลองดูกราฟ
                   </p>
                 </div>
                 <button
@@ -692,23 +708,23 @@ export function SettingsModal({
                     onDataChanged();
                     onNotify(`เพิ่มข้อมูลตัวอย่าง ${res.inserted} รายการแล้ว`, 'success');
                   }}
-                  className="shrink-0 rounded-xl border border-white/10 bg-[#242624] px-3.5 py-2 text-[12px] font-semibold text-[#F2F1ED] hover:bg-[#2F312F]"
+                  className="shrink-0 rounded-xl border border-white/[0.08] bg-[#1C1E1C] px-3 py-2 text-[12px] font-medium text-[#F3F2EE] hover:bg-[#262826]"
                 >
                   โหลดตัวอย่าง
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex items-center justify-between gap-4 py-3.5">
                 <div>
-                  <p className="text-[13px] font-semibold text-[#E87166]">ล้างข้อมูลรายการทั้งหมด</p>
-                  <p className="mt-0.5 text-[12px] text-[#8F8C84]">
-                    ลบรายการทั้งหมดในฐานข้อมูลเพื่อเริ่มจดใหม่ตั้งแต่ต้น
+                  <p className="text-[13px] font-medium text-[#E87166]">ล้างข้อมูลรายการทั้งหมด</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#7D7B74]">
+                    ลบรายการทั้งหมดเพื่อเริ่มจดใหม่ตั้งแต่ต้น
                   </p>
                 </div>
                 {!confirmClear ? (
                   <button
                     onClick={() => setConfirmClear(true)}
-                    className="shrink-0 rounded-xl border border-[#E87166]/30 bg-[#3A1F1F] px-3.5 py-2 text-[12px] font-semibold text-[#E87166]"
+                    className="shrink-0 rounded-xl border border-[#E87166]/30 bg-[#3A1F1F]/60 px-3 py-2 text-[12px] font-medium text-[#E87166]"
                   >
                     ล้างข้อมูล
                   </button>
@@ -721,13 +737,13 @@ export function SettingsModal({
                         onDataChanged();
                         onNotify('ล้างข้อมูลทั้งหมดแล้ว', 'info');
                       }}
-                      className="rounded-xl bg-[#E87166] px-3.5 py-2 text-[12px] font-bold text-[#111211]"
+                      className="rounded-xl bg-[#E87166] px-3.5 py-2 text-[12px] font-semibold text-[#0D0E0D]"
                     >
                       ยืนยันลบทั้งหมด
                     </button>
                     <button
                       onClick={() => setConfirmClear(false)}
-                      className="text-[12px] text-[#9E9B93]"
+                      className="text-[12px] text-[#8E8C85]"
                     >
                       ยกเลิก
                     </button>

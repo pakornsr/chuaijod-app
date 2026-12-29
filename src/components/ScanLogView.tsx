@@ -20,7 +20,8 @@ import { isAndroidAlbumSupported } from '../lib/albumBridge';
 import { runOfflineOcr, scanQrFromFile } from '../lib/ocr';
 import { SAMPLE_SLIP_PRESETS, generateSampleSlipFile } from '../lib/sampleSlips';
 import { formatTHB, getNowBangkokTime, getTodayBangkokISO } from '../lib/format';
-import { BankBadge, BankLogoStack } from './BankBadge';
+import { BACK_PRIORITY, useBackHandler } from '../lib/backNav';
+import { BankBadge } from './BankBadge';
 import { CategoryIcon } from './CategoryIcon';
 
 interface ScanQueueItem {
@@ -102,6 +103,8 @@ export function ScanLogView({
   const [dragActive, setDragActive] = useState(false);
   const [saving, setSaving] = useState(false);
   const [zoomSlipUrl, setZoomSlipUrl] = useState<string | null>(null);
+
+  useBackHandler(Boolean(zoomSlipUrl), () => setZoomSlipUrl(null), BACK_PRIORITY.ZOOM);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -390,49 +393,49 @@ export function ScanLogView({
 
   return (
     <div className="space-y-4">
-      {/* Mode Switcher */}
+      {/* Clean Mode Switcher */}
       <div className="flex items-center justify-between gap-3">
-        <div className="inline-flex rounded-2xl border border-white/[0.06] bg-[#1A1B1A] p-1">
+        <div className="inline-flex rounded-xl border border-white/[0.06] bg-[#151615] p-1">
           <button
             onClick={() => setMode('slip')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold transition ${
-              mode === 'slip' ? 'bg-[#F2F1ED] text-[#111211]' : 'text-[#9E9B93] hover:text-[#F2F1ED]'
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium transition ${
+              mode === 'slip' ? 'bg-[#F3F2EE] text-[#0D0E0D] font-semibold' : 'text-[#8E8C85] hover:text-[#F3F2EE]'
             }`}
           >
-            <ScanLine className="h-4 w-4" />
+            <ScanLine className="h-3.5 w-3.5" />
             สแกนสลิป
             {unsavedCount > 0 && (
-              <span className="rounded-full bg-black/15 px-1.5 font-mono-num text-[11px]">
+              <span className="rounded-full bg-black/15 px-1.5 font-mono-num text-[10.5px]">
                 {unsavedCount}
               </span>
             )}
           </button>
           <button
             onClick={() => setMode('manual')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold transition ${
-              mode === 'manual' ? 'bg-[#F2F1ED] text-[#111211]' : 'text-[#9E9B93] hover:text-[#F2F1ED]'
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium transition ${
+              mode === 'manual' ? 'bg-[#F3F2EE] text-[#0D0E0D] font-semibold' : 'text-[#8E8C85] hover:text-[#F3F2EE]'
             }`}
           >
-            <PenLine className="h-4 w-4" />
+            <PenLine className="h-3.5 w-3.5" />
             จดเอง
           </button>
         </div>
 
         <button
           onClick={onOpenSettings}
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#1A1B1A] px-3 py-1.5 text-[11.5px] font-medium text-[#9E9B93]"
+          className="inline-flex items-center gap-1.5 text-[11.5px] text-[#7D7B74] transition hover:text-[#F3F2EE]"
         >
           <span
-            className={`h-2 w-2 rounded-full ${
+            className={`h-1.5 w-1.5 rounded-full ${
               settings?.has_gemini_key && settings?.preferred_engine !== 'offline'
                 ? 'bg-[#4CC38A]'
-                : 'bg-[#E5B24C]'
+                : 'bg-[#D9A74A]'
             }`}
           />
           {settings?.has_gemini_key && settings?.preferred_engine !== 'offline'
-            ? 'Gemini Vision'
+            ? 'Gemini'
             : isAndroid
-              ? 'ML Kit + Thai OCR'
+              ? 'ML Kit OCR'
               : 'OCR ออฟไลน์'}
         </button>
       </div>
@@ -478,46 +481,48 @@ export function ScanLogView({
                   setDragActive(false);
                   enqueueFiles(Array.from(e.dataTransfer.files));
                 }}
-                className={`card-sheet flex flex-col items-center justify-center p-7 text-center transition ${
+                className={`card-sheet flex flex-col items-center justify-center p-6 text-center transition ${
                   dragActive ? 'ring-2 ring-[#4CC38A]' : ''
                 }`}
               >
-                <BankLogoStack />
-                <h2 className="mt-4 text-[16px] font-bold text-[#F2F1ED]">
-                  เลือกรูปสลิป Mobile Banking
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.05] text-[#F3F2EE]">
+                  <ScanLine className="h-5 w-5" />
+                </span>
+                <h2 className="mt-3.5 text-[15px] font-semibold text-[#F3F2EE]">
+                  เลือกรูปสลิปโอนเงิน
                 </h2>
-                <p className="mt-1 text-[12.5px] text-[#8F8C84]">
-                  เลือกได้หลายใบพร้อมกัน · รองรับทุกธนาคารในไทย
+                <p className="mt-1 text-[12px] text-[#7D7B74]">
+                  รองรับทุกธนาคารในไทย เลือกได้หลายใบพร้อมกัน
                 </p>
 
                 <div className="mt-5 grid w-full grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-[#F2F1ED] py-3 text-[13px] font-bold text-[#111211] transition hover:bg-white active:scale-[0.98]"
+                    className="flex items-center justify-center gap-2 rounded-xl bg-[#F3F2EE] py-2.5 text-[13px] font-semibold text-[#0D0E0D] transition hover:bg-white active:scale-[0.98]"
                   >
                     <ImagePlus className="h-4 w-4" />
-                    เลือกรูปสลิป
+                    เลือกรูป
                   </button>
                   <button
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
-                    className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#242624] py-3 text-[13px] font-semibold text-[#F2F1ED] transition hover:bg-[#2E302E] active:scale-[0.98]"
+                    className="flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#1C1E1C] py-2.5 text-[13px] font-medium text-[#F3F2EE] transition hover:bg-[#262826] active:scale-[0.98]"
                   >
                     <Camera className="h-4 w-4" />
                     ถ่ายรูป
                   </button>
                 </div>
 
-                <div className="mt-6 w-full border-t border-white/[0.06] pt-4 text-left">
-                  <p className="mb-2 text-[11px] font-semibold text-[#6C6A64]">ลองสลิปตัวอย่าง</p>
+                <div className="mt-5 w-full border-t border-white/[0.05] pt-4 text-left">
+                  <p className="mb-2 text-[11px] text-[#686660]">ลองสลิปตัวอย่าง</p>
                   <div className="flex flex-wrap gap-1.5">
                     {SAMPLE_SLIP_PRESETS.map((preset) => (
                       <button
                         key={preset.id}
                         type="button"
                         onClick={() => handleSamplePreset(preset)}
-                        className="rounded-xl bg-[#222422] px-2.5 py-1.5 text-[11.5px] font-medium text-[#C5C2BA] transition hover:bg-[#2C2E2C] hover:text-[#F2F1ED]"
+                        className="rounded-lg bg-[#1C1E1C] px-2.5 py-1.5 text-[11px] font-medium text-[#9E9B93] transition hover:bg-[#262826] hover:text-[#F3F2EE]"
                       >
                         {preset.label}
                       </button>
@@ -541,7 +546,7 @@ export function ScanLogView({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="rounded-xl bg-[#242624] px-2.5 py-1 text-[11.5px] font-semibold text-[#F2F1ED]"
+                      className="rounded-xl bg-[#1C1E1C] px-2.5 py-1 text-[11.5px] font-semibold text-[#F3F2EE]"
                     >
                       + เพิ่มรูป
                     </button>
@@ -549,7 +554,7 @@ export function ScanLogView({
                       type="button"
                       onClick={() => processSingleSlip(activeItem.uid, activeItem.file)}
                       disabled={activeItem.status === 'scanning'}
-                      className="rounded-xl p-1.5 text-[#9E9B93] hover:bg-[#242624]"
+                      className="rounded-xl p-1.5 text-[#9E9B93] hover:bg-[#1C1E1C]"
                       aria-label="สแกนใหม่"
                     >
                       <RefreshCw className={`h-4 w-4 ${activeItem.status === 'scanning' ? 'animate-spin' : ''}`} />
@@ -565,7 +570,7 @@ export function ScanLogView({
                   </div>
                 </div>
 
-                <div className="relative bg-[#141514] p-4">
+                <div className="relative bg-[#111211] p-4">
                   <img
                     src={activeItem.previewUrl}
                     alt="สลิป"
@@ -576,7 +581,7 @@ export function ScanLogView({
                   {activeItem.status === 'scanning' && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#111211]/85 p-6 text-center backdrop-blur-[2px]">
                       <Loader2 className="h-6 w-6 animate-spin text-[#4CC38A]" />
-                      <p className="mt-3 text-[13.5px] font-semibold text-[#F2F1ED]">
+                      <p className="mt-3 text-[13.5px] font-semibold text-[#F3F2EE]">
                         {activeItem.progressLabel}
                       </p>
                       <div className="mt-3 h-1.5 w-44 overflow-hidden rounded-full bg-white/10">
@@ -589,7 +594,7 @@ export function ScanLogView({
                   )}
 
                   {activeItem.status === 'saved' && (
-                    <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-[#4CC38A] px-3 py-1 text-[11.5px] font-bold text-[#111211] shadow">
+                    <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-[#4CC38A] px-3 py-1 text-[11.5px] font-bold text-[#0D0E0D] shadow">
                       <Check className="h-3.5 w-3.5" />
                       บันทึกแล้ว
                     </span>
@@ -610,7 +615,7 @@ export function ScanLogView({
                       >
                         <img src={item.previewUrl} alt="" className="h-14 w-10 object-cover" />
                         {item.status === 'saved' && (
-                          <span className="absolute inset-0 flex items-center justify-center bg-[#4CC38A]/80 text-[#111211]">
+                          <span className="absolute inset-0 flex items-center justify-center bg-[#4CC38A]/80 text-[#0D0E0D]">
                             <Check className="h-4 w-4" />
                           </span>
                         )}
@@ -625,10 +630,10 @@ export function ScanLogView({
           <div className="lg:col-span-7">
             {!activeItem ? (
               <div className="card-sheet flex min-h-[260px] flex-col items-center justify-center p-8 text-center">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#242624] text-[#9E9B93]">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1C1E1C] text-[#9E9B93]">
                   <ScanLine className="h-6 w-6" />
                 </span>
-                <p className="mt-3 text-[14.5px] font-semibold text-[#F2F1ED]">
+                <p className="mt-3 text-[14.5px] font-semibold text-[#F3F2EE]">
                   พร้อมอ่านสลิปและจำแนกหมวดหมู่
                 </p>
                 <p className="mt-1 max-w-xs text-[12.5px] text-[#8F8C84]">
@@ -640,11 +645,11 @@ export function ScanLogView({
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#3A1F1F] text-[#E87166]">
                   <AlertTriangle className="h-6 w-6" />
                 </span>
-                <p className="mt-3 text-[15px] font-bold text-[#F2F1ED]">อ่านสลิปไม่สำเร็จ</p>
+                <p className="mt-3 text-[15px] font-bold text-[#F3F2EE]">อ่านสลิปไม่สำเร็จ</p>
                 <p className="mt-1 max-w-sm text-[12.5px] text-[#9E9B93]">{activeItem.errorMsg}</p>
                 <button
                   onClick={() => processSingleSlip(activeItem.uid, activeItem.file, 'offline')}
-                  className="mt-4 rounded-2xl bg-[#F2F1ED] px-5 py-2.5 text-[13px] font-bold text-[#111211]"
+                  className="mt-4 rounded-2xl bg-[#F3F2EE] px-5 py-2.5 text-[13px] font-bold text-[#0D0E0D]"
                 >
                   ลองสแกนใหม่อีกครั้ง
                 </button>
@@ -664,11 +669,11 @@ export function ScanLogView({
                 )}
 
                 {form.type === 'transfer' && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#222422] px-4 py-3 text-[12px] text-[#C5C2BA]">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#1C1E1C] px-4 py-3 text-[12px] text-[#C5C2BA]">
                     <div className="flex items-start gap-2.5">
                       <ArrowLeftRight className="mt-0.5 h-4 w-4 shrink-0 text-[#9E9B93]" />
                       <div>
-                        <p className="font-semibold text-[#F2F1ED]">
+                        <p className="font-semibold text-[#F3F2EE]">
                           ย้ายเงินระหว่างบัญชีของฉัน (ไม่นับยอด)
                         </p>
                         <p className="mt-0.5 text-[11.5px] text-[#8F8C84]">
@@ -679,7 +684,7 @@ export function ScanLogView({
                     <button
                       type="button"
                       onClick={() => removeQueueItem(activeItem.uid)}
-                      className="shrink-0 rounded-xl bg-[#2E302E] px-3 py-1.5 text-[11.5px] font-semibold text-[#F2F1ED] hover:bg-[#3A3C3A]"
+                      className="shrink-0 rounded-xl bg-[#2E302E] px-3 py-1.5 text-[11.5px] font-semibold text-[#F3F2EE] hover:bg-[#3A3C3A]"
                     >
                       ข้ามสลิปนี้
                     </button>
@@ -687,13 +692,13 @@ export function ScanLogView({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="inline-flex rounded-full bg-[#242624] p-1 text-[12.5px]">
+                  <div className="inline-flex rounded-full bg-[#1C1E1C] p-1 text-[12.5px]">
                     <button
                       type="button"
                       onClick={() => handleTypeSwitch('expense')}
                       className={`rounded-full px-3.5 py-1.5 font-semibold transition ${
                         form.type === 'expense'
-                          ? 'bg-[#E87166] text-[#111211]'
+                          ? 'bg-[#E87166] text-[#0D0E0D]'
                           : 'text-[#8F8C84]'
                       }`}
                     >
@@ -704,7 +709,7 @@ export function ScanLogView({
                       onClick={() => handleTypeSwitch('income')}
                       className={`rounded-full px-3.5 py-1.5 font-semibold transition ${
                         form.type === 'income'
-                          ? 'bg-[#4CC38A] text-[#111211]'
+                          ? 'bg-[#4CC38A] text-[#0D0E0D]'
                           : 'text-[#8F8C84]'
                       }`}
                     >
@@ -715,7 +720,7 @@ export function ScanLogView({
                       onClick={() => handleTypeSwitch('transfer')}
                       className={`rounded-full px-3.5 py-1.5 font-semibold transition ${
                         form.type === 'transfer'
-                          ? 'bg-[#3A3C3A] text-[#F2F1ED]'
+                          ? 'bg-[#3A3C3A] text-[#F3F2EE]'
                           : 'text-[#8F8C84]'
                       }`}
                     >
@@ -728,19 +733,19 @@ export function ScanLogView({
                       type="date"
                       value={form.transaction_date}
                       onChange={(e) => setForm((p) => ({ ...p, transaction_date: e.target.value }))}
-                      className="rounded-xl bg-[#242624] px-2.5 py-1.5 font-mono-num text-[12px] font-medium text-[#D4D2CB] outline-none"
+                      className="rounded-xl bg-[#1C1E1C] px-2.5 py-1.5 font-mono-num text-[12px] font-medium text-[#D4D2CB] outline-none"
                     />
                     <input
                       type="time"
                       value={form.transaction_time}
                       onChange={(e) => setForm((p) => ({ ...p, transaction_time: e.target.value }))}
-                      className="rounded-xl bg-[#242624] px-2.5 py-1.5 font-mono-num text-[12px] font-medium text-[#D4D2CB] outline-none"
+                      className="rounded-xl bg-[#1C1E1C] px-2.5 py-1.5 font-mono-num text-[12px] font-medium text-[#D4D2CB] outline-none"
                     />
                   </div>
                 </div>
 
                 {/* Big Friendly Amount Box */}
-                <div className="rounded-2xl border border-white/[0.06] bg-[#222422] px-4 py-3.5">
+                <div className="rounded-2xl border border-white/[0.06] bg-[#1C1E1C] px-4 py-3.5">
                   <label className="block text-[11px] font-semibold text-[#8F8C84]">จำนวนเงิน</label>
                   <div className="mt-0.5 flex items-baseline gap-2">
                     <span className="text-2xl font-bold text-[#6C6A64]">฿</span>
@@ -757,7 +762,7 @@ export function ScanLogView({
                           ? 'text-[#4CC38A]'
                           : form.type === 'transfer'
                             ? 'text-[#9E9B93]'
-                            : 'text-[#F2F1ED]'
+                            : 'text-[#F3F2EE]'
                       }`}
                     />
                   </div>
@@ -771,7 +776,7 @@ export function ScanLogView({
                     placeholder="เช่น กาแฟ Amazon, ค่าไฟฟ้า, เงินเดือน..."
                     value={form.title}
                     onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-                    className="w-full rounded-2xl border border-white/[0.08] bg-[#222422] px-4 py-2.5 text-[14px] font-medium text-[#F2F1ED] outline-none transition focus:border-white/30"
+                    className="w-full rounded-2xl border border-white/[0.08] bg-[#1C1E1C] px-4 py-2.5 text-[14px] font-medium text-[#F3F2EE] outline-none transition focus:border-white/30"
                   />
                 </div>
 
@@ -795,8 +800,8 @@ export function ScanLogView({
                           onClick={() => setForm((p) => ({ ...p, category_id: cat.id }))}
                           className={`flex flex-col items-center gap-1.5 rounded-2xl p-2.5 text-center transition active:scale-[0.97] ${
                             selected
-                              ? 'bg-[#F2F1ED] text-[#111211]'
-                              : 'bg-[#222422] text-[#C5C2BA] hover:bg-[#2A2C2A]'
+                              ? 'bg-[#F3F2EE] text-[#0D0E0D]'
+                              : 'bg-[#1C1E1C] text-[#C5C2BA] hover:bg-[#2A2C2A]'
                           }`}
                         >
                           <CategoryIcon
@@ -813,7 +818,7 @@ export function ScanLogView({
                 </div>
 
                 {/* Collapsible Slip Metadata */}
-                <div className="rounded-2xl bg-[#222422] px-4 py-2.5">
+                <div className="rounded-2xl bg-[#1C1E1C] px-4 py-2.5">
                   <button
                     type="button"
                     onClick={() => setShowMetaFields((v) => !v)}
@@ -838,35 +843,35 @@ export function ScanLogView({
                           placeholder="ธนาคาร"
                           value={form.bank}
                           onChange={(e) => setForm((p) => ({ ...p, bank: e.target.value }))}
-                          className="rounded-xl bg-[#181918] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none ring-1 ring-white/[0.08]"
+                          className="rounded-xl bg-[#181918] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none ring-1 ring-white/[0.08]"
                         />
                         <input
                           type="text"
                           placeholder="รหัสอ้างอิง"
                           value={form.reference_id}
                           onChange={(e) => setForm((p) => ({ ...p, reference_id: e.target.value }))}
-                          className="rounded-xl bg-[#181918] px-3 py-2 font-mono-num text-[12px] text-[#F2F1ED] outline-none ring-1 ring-white/[0.08]"
+                          className="rounded-xl bg-[#181918] px-3 py-2 font-mono-num text-[12px] text-[#F3F2EE] outline-none ring-1 ring-white/[0.08]"
                         />
                         <input
                           type="text"
                           placeholder="ผู้โอน"
                           value={form.sender}
                           onChange={(e) => setForm((p) => ({ ...p, sender: e.target.value }))}
-                          className="rounded-xl bg-[#181918] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none ring-1 ring-white/[0.08]"
+                          className="rounded-xl bg-[#181918] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none ring-1 ring-white/[0.08]"
                         />
                         <input
                           type="text"
                           placeholder="ผู้รับโอน / ร้านค้า"
                           value={form.recipient}
                           onChange={(e) => setForm((p) => ({ ...p, recipient: e.target.value }))}
-                          className="rounded-xl bg-[#181918] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none ring-1 ring-white/[0.08]"
+                          className="rounded-xl bg-[#181918] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none ring-1 ring-white/[0.08]"
                         />
                         <input
                           type="text"
                           placeholder="บันทึกช่วยจำ"
                           value={form.memo}
                           onChange={(e) => setForm((p) => ({ ...p, memo: e.target.value }))}
-                          className="rounded-xl bg-[#181918] px-3 py-2 text-[12.5px] text-[#F2F1ED] outline-none ring-1 ring-white/[0.08] sm:col-span-2"
+                          className="rounded-xl bg-[#181918] px-3 py-2 text-[12.5px] text-[#F3F2EE] outline-none ring-1 ring-white/[0.08] sm:col-span-2"
                         />
                       </div>
 
@@ -880,7 +885,7 @@ export function ScanLogView({
                             {showRawOcr ? 'ซ่อนข้อความที่ระบบอ่านได้' : 'ดูข้อความที่ระบบอ่านได้จากสลิป'}
                           </button>
                           {showRawOcr && (
-                            <pre className="mt-2 max-h-36 overflow-auto rounded-xl bg-[#141514] p-2.5 font-mono-num text-[11px] whitespace-pre-wrap text-[#9E9B93]">
+                            <pre className="mt-2 max-h-36 overflow-auto rounded-xl bg-[#111211] p-2.5 font-mono-num text-[11px] whitespace-pre-wrap text-[#9E9B93]">
                               {activeItem.parsed.raw_text}
                             </pre>
                           )}
@@ -907,7 +912,7 @@ export function ScanLogView({
                 <button
                   type="submit"
                   disabled={saving || activeItem.status === 'scanning' || activeItem.status === 'saved'}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F2F1ED] py-3.5 text-[14px] font-bold text-[#111211] transition hover:bg-white active:scale-[0.99] disabled:bg-[#2A2C2A] disabled:text-[#6C6A64]"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F3F2EE] py-3.5 text-[14px] font-bold text-[#0D0E0D] transition hover:bg-white active:scale-[0.99] disabled:bg-[#2A2C2A] disabled:text-[#6C6A64]"
                 >
                   {saving ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -930,12 +935,12 @@ export function ScanLogView({
         /* QUICK MANUAL ENTRY */
         <form onSubmit={handleSaveManual} className="card-sheet mx-auto max-w-xl space-y-5 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-full bg-[#242624] p-1 text-[12.5px]">
+            <div className="inline-flex rounded-full bg-[#1C1E1C] p-1 text-[12.5px]">
               <button
                 type="button"
                 onClick={() => handleTypeSwitch('expense', true)}
                 className={`rounded-full px-3.5 py-1.5 font-semibold transition ${
-                  manualForm.type === 'expense' ? 'bg-[#E87166] text-[#111211]' : 'text-[#8F8C84]'
+                  manualForm.type === 'expense' ? 'bg-[#E87166] text-[#0D0E0D]' : 'text-[#8F8C84]'
                 }`}
               >
                 รายจ่าย
@@ -944,7 +949,7 @@ export function ScanLogView({
                 type="button"
                 onClick={() => handleTypeSwitch('income', true)}
                 className={`rounded-full px-3.5 py-1.5 font-semibold transition ${
-                  manualForm.type === 'income' ? 'bg-[#4CC38A] text-[#111211]' : 'text-[#8F8C84]'
+                  manualForm.type === 'income' ? 'bg-[#4CC38A] text-[#0D0E0D]' : 'text-[#8F8C84]'
                 }`}
               >
                 รายรับ
@@ -953,7 +958,7 @@ export function ScanLogView({
                 type="button"
                 onClick={() => handleTypeSwitch('transfer', true)}
                 className={`rounded-full px-3.5 py-1.5 font-semibold transition ${
-                  manualForm.type === 'transfer' ? 'bg-[#3A3C3A] text-[#F2F1ED]' : 'text-[#8F8C84]'
+                  manualForm.type === 'transfer' ? 'bg-[#3A3C3A] text-[#F3F2EE]' : 'text-[#8F8C84]'
                 }`}
               >
                 ย้ายบัญชี
@@ -965,18 +970,18 @@ export function ScanLogView({
                 type="date"
                 value={manualForm.transaction_date}
                 onChange={(e) => setManualForm((p) => ({ ...p, transaction_date: e.target.value }))}
-                className="rounded-xl bg-[#242624] px-2.5 py-1.5 font-mono-num text-[12px] text-[#D4D2CB] outline-none"
+                className="rounded-xl bg-[#1C1E1C] px-2.5 py-1.5 font-mono-num text-[12px] text-[#D4D2CB] outline-none"
               />
               <input
                 type="time"
                 value={manualForm.transaction_time}
                 onChange={(e) => setManualForm((p) => ({ ...p, transaction_time: e.target.value }))}
-                className="rounded-xl bg-[#242624] px-2.5 py-1.5 font-mono-num text-[12px] text-[#D4D2CB] outline-none"
+                className="rounded-xl bg-[#1C1E1C] px-2.5 py-1.5 font-mono-num text-[12px] text-[#D4D2CB] outline-none"
               />
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.06] bg-[#222422] px-4 py-4">
+          <div className="rounded-2xl border border-white/[0.06] bg-[#1C1E1C] px-4 py-4">
             <label className="block text-[11px] font-semibold text-[#8F8C84]">จำนวนเงิน</label>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-2xl font-bold text-[#6C6A64]">฿</span>
@@ -994,7 +999,7 @@ export function ScanLogView({
                     ? 'text-[#4CC38A]'
                     : manualForm.type === 'transfer'
                       ? 'text-[#9E9B93]'
-                      : 'text-[#F2F1ED]'
+                      : 'text-[#F3F2EE]'
                 }`}
               />
             </div>
@@ -1004,7 +1009,7 @@ export function ScanLogView({
                   key={v}
                   type="button"
                   onClick={() => setManualForm((p) => ({ ...p, amount: String(v) }))}
-                  className="rounded-full border border-white/[0.08] bg-[#1A1B1A] px-3 py-1 font-mono-num text-[12px] font-semibold text-[#D4D2CB] hover:bg-[#F2F1ED] hover:text-[#111211]"
+                  className="rounded-full border border-white/[0.08] bg-[#1A1B1A] px-3 py-1 font-mono-num text-[12px] font-semibold text-[#D4D2CB] hover:bg-[#F3F2EE] hover:text-[#0D0E0D]"
                 >
                   ฿{v.toLocaleString()}
                 </button>
@@ -1017,7 +1022,7 @@ export function ScanLogView({
             placeholder="ชื่อรายการ เช่น ข้าวมันไก่, ค่าวิน, ขายของ..."
             value={manualForm.title}
             onChange={(e) => setManualForm((p) => ({ ...p, title: e.target.value }))}
-            className="w-full rounded-2xl border border-white/[0.08] bg-[#222422] px-4 py-3 text-[14px] font-medium text-[#F2F1ED] outline-none focus:border-white/30"
+            className="w-full rounded-2xl border border-white/[0.08] bg-[#1C1E1C] px-4 py-3 text-[14px] font-medium text-[#F3F2EE] outline-none focus:border-white/30"
           />
 
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -1030,8 +1035,8 @@ export function ScanLogView({
                   onClick={() => setManualForm((p) => ({ ...p, category_id: cat.id }))}
                   className={`flex flex-col items-center gap-1.5 rounded-2xl p-2.5 text-center transition active:scale-[0.97] ${
                     selected
-                      ? 'bg-[#F2F1ED] text-[#111211]'
-                      : 'bg-[#222422] text-[#C5C2BA] hover:bg-[#2A2C2A]'
+                      ? 'bg-[#F3F2EE] text-[#0D0E0D]'
+                      : 'bg-[#1C1E1C] text-[#C5C2BA] hover:bg-[#2A2C2A]'
                   }`}
                 >
                   <CategoryIcon icon={cat.icon} color={cat.color} size="sm" inverted={selected} />
@@ -1044,7 +1049,7 @@ export function ScanLogView({
           <button
             type="submit"
             disabled={saving}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F2F1ED] py-3.5 text-[14px] font-bold text-[#111211] transition hover:bg-white disabled:bg-[#2A2C2A]"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F3F2EE] py-3.5 text-[14px] font-bold text-[#0D0E0D] transition hover:bg-white disabled:bg-[#2A2C2A]"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'บันทึกรายการ'}
           </button>
@@ -1054,7 +1059,7 @@ export function ScanLogView({
       {/* Today's Activity Card */}
       <section className="card-sheet overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-4">
-          <span className="text-[14px] font-bold text-[#F2F1ED]">
+          <span className="text-[14px] font-bold text-[#F3F2EE]">
             ที่จดวันนี้ ({todayTransactions.length})
           </span>
           <div className="flex items-center gap-3 text-[12px] font-semibold tabular-nums">
@@ -1071,12 +1076,12 @@ export function ScanLogView({
                 <button
                   key={tx.id}
                   onClick={() => onSelectTransaction(tx)}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-[#222422]"
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-[#1C1E1C]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <CategoryIcon icon={cat?.icon || 'tag'} color={cat?.color || '#9E9B93'} size="sm" />
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-[#F2F1ED]">{tx.title}</p>
+                      <p className="truncate text-[13.5px] font-semibold text-[#F3F2EE]">{tx.title}</p>
                       <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#8F8C84]">
                         <span>{cat?.name || tx.category_id}</span>
                         {tx.bank && <BankBadge bank={tx.bank} size="xs" />}
@@ -1097,7 +1102,7 @@ export function ScanLogView({
                           ? 'text-[#4CC38A]'
                           : tx.type === 'transfer'
                             ? 'text-[#8F8C84]'
-                            : 'text-[#F2F1ED]'
+                            : 'text-[#F3F2EE]'
                       }`}
                     >
                       {tx.type === 'income' ? '+' : tx.type === 'transfer' ? '⇄ ' : '−'}
@@ -1118,12 +1123,12 @@ export function ScanLogView({
       {zoomSlipUrl && (
         <div
           onClick={() => setZoomSlipUrl(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-5"
         >
           <button
             onClick={() => setZoomSlipUrl(null)}
             aria-label="ปิดรูป"
-            className="absolute right-5 top-5 rounded-full bg-white/15 p-2 text-white"
+            className="safe-top absolute right-4 top-3 rounded-full bg-white/15 p-2 text-white"
           >
             <X className="h-5 w-5" />
           </button>

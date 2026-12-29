@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#1A1B1A</color>
-    <color name="colorPrimaryDark">#111211</color>
+    <color name="colorPrimary">#151615</color>
+    <color name="colorPrimaryDark">#0D0E0D</color>
     <color name="colorAccent">#4CC38A</color>
-    <color name="paperBackground">#111211</color>
-    <color name="navBarBackground">#161716</color>
+    <color name="paperBackground">#0D0E0D</color>
+    <color name="navBarBackground">#0D0E0D</color>
 </resources>

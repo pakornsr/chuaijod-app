@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import {
+  ChevronLeft,
   Images,
   LayoutGrid,
   List,
@@ -15,6 +16,12 @@ import { api } from './lib/api';
 import { getAlbumSyncConfig } from './lib/localStore';
 import { isAndroidAlbumSupported } from './lib/albumBridge';
 import { formatTHB, getCurrentBangkokMonth, getTodayBangkokISO } from './lib/format';
+import {
+  hasActiveBackHandler,
+  runTopBackHandler,
+  subscribeBackStack,
+  type BackResult,
+} from './lib/backNav';
 import { DashboardView } from './components/DashboardView';
 import { ScanLogView } from './components/ScanLogView';
 import { AlbumSyncView } from './components/AlbumSyncView';
@@ -23,6 +30,13 @@ import { TransactionDetailModal } from './components/TransactionDetailModal';
 import { SettingsModal } from './components/SettingsModal';
 
 type NavTab = 'dashboard' | 'albums' | 'scan' | 'ledger';
+
+const TAB_TITLES: Record<NavTab, string> = {
+  dashboard: 'ช่วยจด',
+  albums: 'อัลบั้มสลิป',
+  scan: 'จดสลิป',
+  ledger: 'รายการ',
+};
 
 interface ToastState {
   id: number;
@@ -59,7 +73,31 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
+  // Back navigation refs (always fresh for Android MainActivity & Web popstate)
+  const activeTabRef = useRef<NavTab>('dashboard');
+  const tabHistoryRef = useRef<NavTab[]>(['dashboard']);
+  const lastBackPressRef = useRef<number>(0);
+  const webGuardArmedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
   const switchTab = useCallback((next: NavTab) => {
+    if (next === 'dashboard') {
+      tabHistoryRef.current = ['dashboard'];
+    } else {
+      const stack = tabHistoryRef.current;
+      if (stack[stack.length - 1] !== next) {
+        const deduped = stack.filter((t) => t !== next);
+        if (deduped.length === 0 || deduped[0] !== 'dashboard') {
+          deduped.unshift('dashboard');
+        }
+        deduped.push(next);
+        tabHistoryRef.current = deduped.slice(-8);
+      }
+    }
+    lastBackPressRef.current = 0;
     setActiveTab(next);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
@@ -69,13 +107,110 @@ export default function App() {
     setToast({ id, message, tone });
     setTimeout(() => {
       setToast((cur) => (cur?.id === id ? null : cur));
-    }, 3200);
+    }, 2600);
   }, []);
+
+  /**
+   * Unified Back-button handler used by:
+   * 1) Android hardware Back / gesture Back (via MainActivity OnBackPressedCallback)
+   * 2) In-app top-left Back button on sub-pages
+   * 3) Web browser Back button (popstate)
+   */
+  const handleBackAction = useCallback((): BackResult => {
+    // Priority 1: Fullscreen zoom overlays, modals, and open sub-panels
+    if (runTopBackHandler()) {
+      lastBackPressRef.current = 0;
+      return 'handled';
+    }
+
+    // Priority 2: Pop tab navigation history back toward Dashboard
+    const stack = tabHistoryRef.current;
+    if (stack.length > 1) {
+      stack.pop();
+      const prevTab = stack[stack.length - 1] || 'dashboard';
+      activeTabRef.current = prevTab;
+      setActiveTab(prevTab);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      lastBackPressRef.current = 0;
+      return 'handled';
+    }
+
+    if (activeTabRef.current !== 'dashboard') {
+      tabHistoryRef.current = ['dashboard'];
+      activeTabRef.current = 'dashboard';
+      setActiveTab('dashboard');
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      lastBackPressRef.current = 0;
+      return 'handled';
+    }
+
+    // Priority 3: On Dashboard home — require double-back within 2.2s to exit
+    const now = Date.now();
+    if (now - lastBackPressRef.current < 2200) {
+      lastBackPressRef.current = 0;
+      return 'exit';
+    }
+
+    lastBackPressRef.current = now;
+    notify('กดย้อนกลับอีกครั้งเพื่อออกจากแอพ', 'info');
+    return 'confirm_exit';
+  }, [notify]);
+
+  // Register global Android bridge hook + Escape key handler
+  useEffect(() => {
+    window.__chuaijodHandleBack = handleBackAction;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && hasActiveBackHandler()) {
+        e.preventDefault();
+        runTopBackHandler();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      delete window.__chuaijodHandleBack;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [handleBackAction]);
+
+  // Web browser Back support (disabled inside native Android WebView where OnBackPressedCallback handles it)
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
+
+    const ensureGuard = () => {
+      const needsGuard = activeTabRef.current !== 'dashboard' || hasActiveBackHandler();
+      if (needsGuard && !webGuardArmedRef.current) {
+        window.history.pushState({ chuaijodGuard: true }, '');
+        webGuardArmedRef.current = true;
+      }
+    };
+
+    ensureGuard();
+    const unsub = subscribeBackStack(ensureGuard);
+
+    const onPopState = () => {
+      if (!webGuardArmedRef.current) return;
+      webGuardArmedRef.current = false;
+      const res = handleBackAction();
+      if (res === 'handled') {
+        const stillNeedsGuard = activeTabRef.current !== 'dashboard' || hasActiveBackHandler();
+        if (stillNeedsGuard) {
+          window.history.pushState({ chuaijodGuard: true }, '');
+          webGuardArmedRef.current = true;
+        }
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      unsub();
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, [activeTab, handleBackAction]);
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-      StatusBar.setBackgroundColor({ color: '#111211' }).catch(() => {});
+      StatusBar.setBackgroundColor({ color: '#0D0E0D' }).catch(() => {});
     }
   }, []);
 
@@ -233,7 +368,7 @@ export default function App() {
 
   const navItems: Array<{ id: NavTab; label: string; icon: typeof LayoutGrid }> = [
     { id: 'dashboard', label: 'ภาพรวม', icon: LayoutGrid },
-    { id: 'albums', label: 'อัลบั้มสลิป', icon: Images },
+    { id: 'albums', label: 'อัลบั้ม', icon: Images },
     { id: 'scan', label: 'จดสลิป', icon: ScanLine },
     { id: 'ledger', label: 'รายการ', icon: List },
   ];
@@ -241,9 +376,9 @@ export default function App() {
   const isGeminiActive = Boolean(settings?.has_gemini_key && settings?.preferred_engine !== 'offline');
 
   return (
-    <div className="flex min-h-screen bg-[#111211] text-[#F2F1ED]">
-      {/* Desktop Warm Obsidian Sidebar Rail */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between border-r border-white/[0.06] bg-[#151615] px-4 py-6 md:flex">
+    <div className="flex min-h-screen bg-[#0D0E0D] text-[#F3F2EE]">
+      {/* Desktop Minimal Sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col justify-between border-r border-white/[0.05] bg-[#111211] px-3.5 py-6 md:flex">
         <div className="space-y-6">
           <button
             onClick={() => switchTab('dashboard')}
@@ -252,28 +387,28 @@ export default function App() {
             <img
               src="/app-icon.png"
               alt="ช่วยจด"
-              className="h-9 w-9 rounded-2xl object-cover ring-1 ring-white/10"
+              className="h-8 w-8 rounded-xl object-cover ring-1 ring-white/10"
             />
             <div className="leading-tight">
-              <span className="block text-[15.5px] font-bold tracking-[-0.02em] text-[#F2F1ED]">
+              <span className="block text-[15px] font-bold tracking-[-0.02em] text-[#F3F2EE]">
                 ช่วยจด
               </span>
-              <span className="block text-[11px] text-[#8F8C84]">สมุดสลิปอัตโนมัติ</span>
+              <span className="block text-[11px] text-[#7D7B74]">สมุดสลิปอัตโนมัติ</span>
             </div>
           </button>
 
           <button
             onClick={() => handleGoToScan('slip')}
-            className="flex w-full items-center justify-between rounded-2xl bg-[#F2F1ED] px-4 py-3 text-[13px] font-bold text-[#111211] transition hover:bg-white"
+            className="flex w-full items-center justify-between rounded-xl bg-[#F3F2EE] px-3.5 py-2.5 text-[13px] font-semibold text-[#0D0E0D] transition hover:bg-white"
           >
             <span className="inline-flex items-center gap-2">
               <Plus className="h-4 w-4" />
               สแกนสลิปใหม่
             </span>
-            <span className="font-mono-num text-[10.5px] text-[#111211]/55">⌘V</span>
+            <span className="font-mono-num text-[10px] text-[#0D0E0D]/50">⌘V</span>
           </button>
 
-          <nav className="space-y-1">
+          <nav className="space-y-0.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -281,13 +416,13 @@ export default function App() {
                 <button
                   key={item.id}
                   onClick={() => switchTab(item.id)}
-                  className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-[13.5px] transition ${
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] transition ${
                     active
-                      ? 'bg-[#222422] font-semibold text-[#F2F1ED]'
-                      : 'text-[#8F8C84] hover:bg-[#1C1E1C] hover:text-[#F2F1ED]'
+                      ? 'bg-white/[0.07] font-semibold text-[#F3F2EE]'
+                      : 'text-[#8E8C85] hover:bg-white/[0.03] hover:text-[#F3F2EE]'
                   }`}
                 >
-                  <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.1 : 1.75} />
+                  <Icon className="h-[17px] w-[17px]" strokeWidth={active ? 2 : 1.65} />
                   {item.label}
                 </button>
               );
@@ -295,13 +430,13 @@ export default function App() {
           </nav>
         </div>
 
-        <div className="space-y-3 border-t border-white/[0.06] pt-4">
+        <div className="space-y-2.5 border-t border-white/[0.05] pt-4">
           {dashboard && (
-            <div className="rounded-2xl border border-white/[0.05] bg-[#1C1E1C] px-3.5 py-3">
-              <p className="text-[11px] font-medium text-[#8F8C84]">คงเหลือสุทธิ</p>
+            <div className="px-2.5 py-1">
+              <p className="text-[11px] text-[#7D7B74]">คงเหลือสุทธิ</p>
               <p
-                className={`mt-0.5 text-[16px] font-bold tabular-nums ${
-                  dashboard.net_balance < 0 ? 'text-[#E87166]' : 'text-[#F2F1ED]'
+                className={`mt-0.5 text-[15.5px] font-semibold tabular-nums ${
+                  dashboard.net_balance < 0 ? 'text-[#E87166]' : 'text-[#F3F2EE]'
                 }`}
               >
                 {formatTHB(dashboard.net_balance, { showSign: true })}
@@ -311,16 +446,16 @@ export default function App() {
 
           <button
             onClick={() => setSettingsOpen(true)}
-            className="flex w-full items-center justify-between rounded-2xl px-3 py-2 text-[13px] font-medium text-[#9E9B93] transition hover:bg-[#1C1E1C] hover:text-[#F2F1ED]"
+            className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-[13px] font-medium text-[#8E8C85] transition hover:bg-white/[0.04] hover:text-[#F3F2EE]"
           >
             <span className="inline-flex items-center gap-2">
               <Settings className="h-4 w-4" />
               ตั้งค่า
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#222422] px-2 py-0.5 text-[10.5px] font-semibold text-[#C5C2BA]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#7D7B74]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  isGeminiActive ? 'bg-[#4CC38A]' : 'bg-[#E5B24C]'
+                  isGeminiActive ? 'bg-[#4CC38A]' : 'bg-[#D9A74A]'
                 }`}
               />
               {isGeminiActive ? 'Gemini' : 'OCR'}
@@ -329,32 +464,43 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-10">
-        {/* Clean Mobile App Header */}
-        <header className="safe-top sticky top-0 z-30 flex items-center justify-between bg-[#111211]/92 px-4 pb-3 backdrop-blur-md md:hidden">
-          <button
-            onClick={() => switchTab('dashboard')}
-            className="flex items-center gap-2.5 text-left"
-          >
-            <img
-              src="/app-icon.png"
-              alt="ช่วยจด"
-              className="h-8 w-8 rounded-xl object-cover ring-1 ring-white/10"
-            />
-            <span className="text-[16.5px] font-bold tracking-[-0.02em] text-[#F2F1ED]">ช่วยจด</span>
-          </button>
+        {/* Clean Minimal Mobile Header with Native Back Button on Sub-Pages */}
+        <header className="safe-top sticky top-0 z-30 flex items-center justify-between bg-[#0D0E0D]/92 px-4 pb-2.5 backdrop-blur-md md:hidden">
+          {activeTab === 'dashboard' ? (
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/app-icon.png"
+                alt="ช่วยจด"
+                className="h-7 w-7 rounded-[10px] object-cover ring-1 ring-white/10"
+              />
+              <span className="text-[16px] font-bold tracking-[-0.02em] text-[#F3F2EE]">ช่วยจด</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleBackAction()}
+              aria-label="ย้อนกลับ"
+              className="-ml-2 inline-flex h-9 items-center gap-1 rounded-full pl-1.5 pr-3 text-[#F3F2EE] transition active:bg-white/[0.08]"
+            >
+              <ChevronLeft className="h-5 w-5 text-[#C5C2BA]" strokeWidth={2.2} />
+              <span className="text-[16px] font-semibold tracking-[-0.015em]">
+                {TAB_TITLES[activeTab]}
+              </span>
+            </button>
+          )}
 
           <button
             onClick={() => setSettingsOpen(true)}
             aria-label="ตั้งค่า"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1C1E1C] text-[#C5C2BA] ring-1 ring-white/[0.08]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#8E8C85] transition hover:bg-white/[0.06] hover:text-[#F3F2EE] active:bg-white/[0.08]"
           >
-            <Settings className="h-4 w-4" />
+            <Settings className="h-[18px] w-[18px]" strokeWidth={1.8} />
           </button>
         </header>
 
-        <main className="mx-auto w-full max-w-[980px] flex-1 px-4 py-2 sm:px-7 sm:py-7">
+        <main className="mx-auto w-full max-w-[920px] flex-1 px-4 py-2 sm:px-7 sm:py-7">
           {activeTab === 'dashboard' && (
             <DashboardView
               summary={dashboard}
@@ -423,9 +569,9 @@ export default function App() {
         </main>
       </div>
 
-      {/* Tactile Mobile Bottom Navigation Bar */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.07] bg-[#161716]/95 px-2 pt-1.5 backdrop-blur-md md:hidden">
-        <div className="grid grid-cols-4 gap-1">
+      {/* Minimal Monochrome Bottom Navigation */}
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-[#0D0E0D]/95 px-2 pt-1 backdrop-blur-md md:hidden">
+        <div className="grid grid-cols-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -433,20 +579,15 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => switchTab(item.id)}
-                className={`flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] transition ${
-                  active
-                    ? 'font-bold text-[#F2F1ED]'
-                    : 'font-medium text-[#7C7972]'
+                className={`relative flex flex-col items-center gap-1 py-2 text-[10.5px] transition ${
+                  active ? 'font-semibold text-[#F3F2EE]' : 'font-medium text-[#686660]'
                 }`}
               >
-                <span
-                  className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
-                    active ? 'bg-[#F2F1ED] text-[#111211]' : 'bg-transparent'
-                  }`}
-                >
-                  <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.2 : 1.8} />
-                </span>
-                {item.label}
+                {active && (
+                  <span className="absolute top-0 h-[2px] w-5 rounded-full bg-[#F3F2EE]" />
+                )}
+                <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.1 : 1.65} />
+                <span>{item.label}</span>
               </button>
             );
           })}
@@ -455,11 +596,11 @@ export default function App() {
 
       {/* Global Drag Overlay */}
       {globalDragOver && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#111211]/90 backdrop-blur-xs">
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#0D0E0D]/90 backdrop-blur-xs">
           <div className="card-sheet px-10 py-9 text-center">
-            <Upload className="mx-auto h-7 w-7 text-[#F2F1ED]" />
-            <p className="mt-3 text-[15px] font-bold text-[#F2F1ED]">ปล่อยรูปสลิปเพื่ออ่านทันที</p>
-            <p className="mt-1 text-[12px] text-[#8F8C84]">รองรับการวางหลายใบพร้อมกัน</p>
+            <Upload className="mx-auto h-7 w-7 text-[#F3F2EE]" />
+            <p className="mt-3 text-[15px] font-semibold text-[#F3F2EE]">ปล่อยรูปสลิปเพื่ออ่านทันที</p>
+            <p className="mt-1 text-[12px] text-[#8E8C85]">รองรับการวางหลายใบพร้อมกัน</p>
           </div>
         </div>
       )}
@@ -491,17 +632,17 @@ export default function App() {
         onNotify={notify}
       />
 
-      {/* Toast */}
+      {/* Centered Native-Style Floating Toast */}
       {toast && (
-        <div className="fixed bottom-24 right-4 z-50 md:bottom-6 md:right-6">
-          <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#252725] px-4 py-3 text-[12.5px] font-semibold text-[#F2F1ED] shadow-2xl">
+        <div className="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 md:bottom-6">
+          <div className="flex items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-[#1F211F]/95 px-4 py-2.5 text-[12.5px] font-medium text-[#F3F2EE] shadow-xl backdrop-blur-md">
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                 toast.tone === 'success'
                   ? 'bg-[#4CC38A]'
                   : toast.tone === 'error'
                     ? 'bg-[#E87166]'
-                    : 'bg-[#E5B24C]'
+                    : 'bg-[#D9A74A]'
               }`}
             />
             <span>{toast.message}</span>

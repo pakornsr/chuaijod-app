@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeftRight,
-  Calendar,
   Check,
   ChevronDown,
   ChevronUp,
@@ -47,7 +46,8 @@ import { runOfflineOcr, scanQrFromFile } from '../lib/ocr';
 import { SAMPLE_SLIP_PRESETS, generateSampleSlipFile } from '../lib/sampleSlips';
 import { detectSelfTransfer, isLikelySlipSignal, normalizeAccountDigits, parseThaiSlipQr } from '../lib/thaiSlipParser';
 import { formatTHB, formatThaiDate, formatThaiMonthYear, formatThaiShortMonthYear } from '../lib/format';
-import { BankBadge, BankLogoStack } from './BankBadge';
+import { BACK_PRIORITY, useBackHandler } from '../lib/backNav';
+import { BankBadge } from './BankBadge';
 import { CategoryIcon } from './CategoryIcon';
 
 interface PendingSlipItem {
@@ -119,6 +119,9 @@ export function AlbumSyncView({
   const [zoomImgUrl, setZoomImgUrl] = useState<string | null>(null);
   const [savingAll, setSavingAll] = useState(false);
   const [scannedCount, setScannedCount] = useState(() => Object.keys(getScannedMediaMap()).length);
+
+  useBackHandler(Boolean(zoomImgUrl), () => setZoomImgUrl(null), BACK_PRIORITY.ZOOM);
+  useBackHandler(showOptions, () => setShowOptions(false), BACK_PRIORITY.PANEL);
 
   const folderInputRef = useRef<HTMLInputElement>(null);
   const didAutoScanRef = useRef(0);
@@ -781,30 +784,27 @@ export function AlbumSyncView({
 
   return (
     <div className="space-y-4">
-      {/* Scanner Header Card */}
-      <section className="card-sheet p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3.5">
-            <BankLogoStack />
-            <div>
-              <h1 className="text-[18px] font-bold tracking-[-0.02em] text-[#F2F1ED]">
-                ดึงสลิปจากอัลบั้ม
-              </h1>
-              <p className="text-[12px] text-[#8F8C84]">
-                {isAndroid
-                  ? 'อ่าน Mini-QR + ภาษาไทยบนเครื่อง 100% ออฟไลน์'
-                  : 'รองรับอัลบั้ม K PLUS, SCB, กรุงไทย, กรุงเทพ, ttb, PromptPay'}
-              </p>
-            </div>
+      {/* Clean Action Bar */}
+      <section className="card-sheet p-4 sm:p-5">
+        <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="hidden text-[18px] font-bold tracking-[-0.02em] text-[#F3F2EE] md:block">
+              อัลบั้มสลิป
+            </h1>
+            <p className="text-[12.5px] text-[#8E8C85]">
+              {isAndroid
+                ? 'อ่าน Mini-QR และข้อความไทยบนเครื่อง ออฟไลน์ 100%'
+                : 'เลือกอัลบั้มธนาคารเพื่อดึงสลิปอัตโนมัติ (K+, SCB, KTB, BBL, ttb)'}
+            </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowOptions((v) => !v)}
-              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition ${
+              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
                 showOptions
-                  ? 'border-[#F2F1ED] bg-[#F2F1ED] text-[#111211]'
-                  : 'border-white/10 bg-[#222422] text-[#9E9B93] hover:text-[#F2F1ED]'
+                  ? 'border-white/25 bg-[#242624] text-[#F3F2EE]'
+                  : 'border-white/[0.08] bg-[#1C1E1C] text-[#8E8C85] hover:text-[#F3F2EE]'
               }`}
               aria-label="ตั้งค่าการสแกน"
               title="ตั้งค่าการสแกน"
@@ -814,7 +814,7 @@ export function AlbumSyncView({
             <button
               onClick={runAlbumScan}
               disabled={scanning || watchedCount === 0}
-              className="inline-flex h-11 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-[#F2F1ED] px-5 text-[13.5px] font-bold text-[#111211] transition hover:bg-white active:scale-[0.99] disabled:bg-[#2A2C2A] disabled:text-[#6C6A64] sm:flex-initial"
+              className="inline-flex h-10 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#F3F2EE] px-4 text-[13px] font-semibold text-[#0D0E0D] transition hover:bg-white active:scale-[0.99] disabled:bg-[#242624] disabled:text-[#5D5B55] sm:flex-initial"
             >
               {scanning ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -828,43 +828,43 @@ export function AlbumSyncView({
 
         {/* Collapsible Sync Options */}
         {showOptions && (
-          <div className="mt-4 grid grid-cols-1 gap-3 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl bg-[#222422] px-3.5 py-2.5 text-[12.5px]">
+          <div className="mt-4 grid grid-cols-1 gap-2 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-[#1C1E1C] px-3.5 py-2.5 text-[12.5px]">
               <input
                 type="checkbox"
                 checked={config.skipSelfTransfers !== false}
                 onChange={(e) => updateConfig({ skipSelfTransfers: e.target.checked })}
                 className="h-4 w-4 accent-[#4CC38A]"
               />
-              <span className="font-medium text-[#F2F1ED]">ข้ามสลิปย้ายบัญชีตัวเองอัตโนมัติ</span>
+              <span className="text-[#E5E4DF]">ข้ามสลิปย้ายบัญชีตัวเองอัตโนมัติ</span>
             </label>
 
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl bg-[#222422] px-3.5 py-2.5 text-[12.5px]">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-[#1C1E1C] px-3.5 py-2.5 text-[12.5px]">
               <input
                 type="checkbox"
                 checked={config.autoScanOnOpen}
                 onChange={(e) => updateConfig({ autoScanOnOpen: e.target.checked })}
                 className="h-4 w-4 accent-[#4CC38A]"
               />
-              <span className="font-medium text-[#F2F1ED]">สแกนอัตโนมัติเมื่อเปิดแอพ</span>
+              <span className="text-[#E5E4DF]">สแกนอัตโนมัติเมื่อเปิดแอพ</span>
             </label>
 
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl bg-[#222422] px-3.5 py-2.5 text-[12.5px]">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-[#1C1E1C] px-3.5 py-2.5 text-[12.5px]">
               <input
                 type="checkbox"
                 checked={config.autoSaveHighConfidence}
                 onChange={(e) => updateConfig({ autoSaveHighConfidence: e.target.checked })}
                 className="h-4 w-4 accent-[#4CC38A]"
               />
-              <span className="font-medium text-[#F2F1ED]">บันทึกอัตโนมัติ (มั่นใจสูง)</span>
+              <span className="text-[#E5E4DF]">บันทึกอัตโนมัติ (มั่นใจสูง)</span>
             </label>
 
-            <div className="flex items-center justify-between rounded-2xl bg-[#222422] px-3.5 py-2 text-[12.5px]">
-              <span className="text-[#9E9B93]">ดึงรูปย้อนหลัง</span>
+            <div className="flex items-center justify-between rounded-xl bg-[#1C1E1C] px-3.5 py-2 text-[12.5px]">
+              <span className="text-[#8E8C85]">ดึงรูปย้อนหลัง</span>
               <select
                 value={config.lookbackDays}
                 onChange={(e) => updateConfig({ lookbackDays: Number(e.target.value) })}
-                className="rounded-xl bg-[#161716] px-2.5 py-1 text-[12px] font-semibold text-[#F2F1ED] outline-none"
+                className="rounded-lg bg-[#151615] px-2.5 py-1 text-[12px] font-medium text-[#F3F2EE] outline-none"
               >
                 <option value={0}>ทั้งหมดล่าสุด</option>
                 <option value={7}>7 วัน</option>
@@ -880,16 +880,14 @@ export function AlbumSyncView({
       {settings && settings.account_names.length === 0 && onOpenSettings && (
         <div className="card-sheet flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#242624] text-[#9E9B93]">
-              <UserCheck className="h-4 w-4" />
-            </span>
-            <p className="text-[12px] leading-snug text-[#9E9B93]">
-              ใส่ชื่อบัญชีของคุณไว้ในตั้งค่า เพื่อให้ตัดสลิป<span className="font-semibold text-[#F2F1ED]">ย้ายเงินระหว่างบัญชีของฉัน</span>และแยกรายรับได้แม่นยำขึ้น
+            <UserCheck className="h-4 w-4 shrink-0 text-[#8E8C85]" />
+            <p className="text-[12px] leading-snug text-[#8E8C85]">
+              ใส่ชื่อบัญชีไว้ในตั้งค่า เพื่อให้ตัดสลิป<span className="font-medium text-[#F3F2EE]">ย้ายบัญชีตัวเอง</span>ได้แม่นขึ้น
             </p>
           </div>
           <button
             onClick={onOpenSettings}
-            className="shrink-0 rounded-xl bg-[#262826] px-3 py-1.5 text-[11.5px] font-semibold text-[#F2F1ED] transition hover:bg-[#323432]"
+            className="shrink-0 rounded-lg bg-[#222422] px-3 py-1.5 text-[11.5px] font-medium text-[#F3F2EE] transition hover:bg-[#2C2E2C]"
           >
             ตั้งชื่อบัญชี
           </button>
@@ -898,25 +896,25 @@ export function AlbumSyncView({
 
       {/* Android Photo Permission Banner */}
       {isAndroid && permission !== 'granted' && (
-        <div className="card-sheet flex flex-col justify-between gap-4 border-[#4CC38A]/25 bg-[#16261D] p-5 sm:flex-row sm:items-center">
+        <div className="card-sheet flex flex-col justify-between gap-4 border-[#4CC38A]/25 bg-[#131F18] p-4 sm:flex-row sm:items-center sm:p-5">
           <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#4CC38A] text-[#111211]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#4CC38A]/15 text-[#4CC38A]">
               <ShieldCheck className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-[14px] font-semibold text-[#F2F1ED]">
+              <p className="text-[13.5px] font-semibold text-[#F3F2EE]">
                 {permission === 'limited'
                   ? 'อนุญาตเข้าถึงรูปภาพแบบบางส่วนอยู่'
                   : 'อนุญาตให้ ช่วยจด อ่านอัลบั้มสลิป'}
               </p>
-              <p className="mt-0.5 text-[12px] text-[#9EBFAD]">
-                แนะนำเลือก “อนุญาตทั้งหมด” เพื่อให้เห็นอัลบั้ม K PLUS, SCB, กรุงไทย โดยอัตโนมัติ
+              <p className="mt-0.5 text-[12px] text-[#8E8C85]">
+                เลือก “อนุญาตทั้งหมด” เพื่อให้เห็นอัลบั้ม K PLUS, SCB, กรุงไทย อัตโนมัติ
               </p>
             </div>
           </div>
           <button
             onClick={handleRequestPermission}
-            className="shrink-0 rounded-2xl bg-[#4CC38A] px-5 py-2.5 text-[13px] font-bold text-[#111211] transition hover:bg-[#5CD49B]"
+            className="shrink-0 rounded-xl bg-[#4CC38A] px-4 py-2.5 text-[12.5px] font-semibold text-[#0D0E0D] transition hover:bg-[#5CD49B]"
           >
             อนุญาตเข้าถึงรูปภาพ
           </button>
@@ -927,13 +925,11 @@ export function AlbumSyncView({
       {!isAndroid && (
         <div className="card-sheet flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#242624] text-[#9E9B93]">
-              <FolderOpen className="h-5 w-5" />
-            </span>
+            <FolderOpen className="h-5 w-5 shrink-0 text-[#8E8C85]" />
             <div>
-              <p className="text-[13.5px] font-semibold text-[#F2F1ED]">ทดสอบสแกนอัลบั้มบนเบราว์เซอร์</p>
-              <p className="text-[11.5px] text-[#8F8C84]">
-                เลือกโฟลเดอร์รูปสลิปในเครื่อง หรือลองสลิปจำลอง 4 ธนาคาร
+              <p className="text-[13px] font-medium text-[#F3F2EE]">ทดสอบบนเบราว์เซอร์</p>
+              <p className="text-[11.5px] text-[#7D7B74]">
+                เลือกโฟลเดอร์สลิปในเครื่อง หรือจำลองอัลบั้ม 4 ธนาคาร
               </p>
             </div>
           </div>
@@ -952,16 +948,16 @@ export function AlbumSyncView({
             />
             <button
               onClick={() => folderInputRef.current?.click()}
-              className="rounded-xl border border-white/10 bg-[#242624] px-3.5 py-2 text-[12px] font-semibold text-[#F2F1ED] hover:bg-[#2E302E]"
+              className="rounded-xl border border-white/[0.08] bg-[#1C1E1C] px-3.5 py-2 text-[12px] font-medium text-[#F3F2EE] hover:bg-[#262826]"
             >
               เลือกโฟลเดอร์
             </button>
             <button
               onClick={handleSimulateBankAlbum}
               disabled={loadingAlbums}
-              className="rounded-xl bg-[#F2F1ED] px-3.5 py-2 text-[12px] font-bold text-[#111211] hover:bg-white"
+              className="rounded-xl bg-[#F3F2EE] px-3.5 py-2 text-[12px] font-semibold text-[#0D0E0D] hover:bg-white"
             >
-              จำลอง 4 อัลบั้มธนาคาร
+              จำลอง 4 ธนาคาร
             </button>
           </div>
         </div>
@@ -970,30 +966,30 @@ export function AlbumSyncView({
       {/* Live Visual Scanning Progress */}
       {scanning && (
         <div className="card-sheet flex items-center gap-4 p-4">
-          <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-xl bg-[#242624]">
+          <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-xl bg-[#1C1E1C]">
             {scanProgress.currentPreview ? (
               <img src={scanProgress.currentPreview} alt="" className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-[#6C6A64]">
-                <ImageIcon className="h-5 w-5" />
+              <div className="flex h-full w-full items-center justify-center text-[#5D5B55]">
+                <ImageIcon className="h-4 w-4" />
               </div>
             )}
-            <div className="animate-scan-sweep absolute inset-x-0 top-0 h-1 bg-[#4CC38A] shadow-[0_0_8px_#4CC38A]" />
+            <div className="animate-scan-sweep absolute inset-x-0 top-0 h-0.5 bg-[#4CC38A]" />
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
-              <p className="truncate text-[13.5px] font-semibold text-[#F2F1ED]">{scanProgress.label}</p>
+              <p className="truncate text-[13px] font-medium text-[#F3F2EE]">{scanProgress.label}</p>
               {scanProgress.total > 0 && (
-                <span className="font-mono-num text-[12px] font-semibold text-[#4CC38A]">
+                <span className="font-mono-num text-[11.5px] font-medium text-[#4CC38A]">
                   {Math.round((scanProgress.current / scanProgress.total) * 100)}%
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-[11.5px] text-[#8F8C84]">
-              กำลังถอดรหัส Mini-QR, ยอดเงิน และจำแนกหมวดหมู่...
+            <p className="mt-0.5 text-[11.5px] text-[#7D7B74]">
+              กำลังถอดรหัส Mini-QR ยอดเงิน และหมวดหมู่...
             </p>
-            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
               <div
                 className="h-full rounded-full bg-[#4CC38A] transition-all duration-300"
                 style={{
@@ -1008,36 +1004,36 @@ export function AlbumSyncView({
         </div>
       )}
 
-      {/* Compact Scan Result Tiles */}
+      {/* Unified Minimal Scan Result Bar */}
       {stats && !scanning && (
         <div
-          className={`grid gap-2.5 ${
-            stats.skippedSelfTransfer > 0 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+          className={`card-sheet grid divide-x divide-white/[0.06] ${
+            stats.skippedSelfTransfer > 0 ? 'grid-cols-4' : 'grid-cols-3'
           }`}
         >
-          <div className="card-sheet p-3.5 text-center">
-            <p className="text-[22px] font-bold text-[#4CC38A] tabular-nums">
+          <div className="px-2 py-3 text-center">
+            <p className="text-[19px] font-semibold text-[#4CC38A] tabular-nums">
               {stats.autoSaved + stats.pendingReview}
             </p>
-            <p className="mt-0.5 text-[11px] font-medium text-[#8F8C84]">พบสลิปใหม่</p>
+            <p className="mt-0.5 text-[10.5px] text-[#7D7B74]">สลิปใหม่</p>
           </div>
           {stats.skippedSelfTransfer > 0 && (
-            <div className="card-sheet p-3.5 text-center">
-              <p className="text-[22px] font-bold text-[#9E9B93] tabular-nums">
+            <div className="px-2 py-3 text-center">
+              <p className="text-[19px] font-semibold text-[#8E8C85] tabular-nums">
                 {stats.skippedSelfTransfer}
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-[#8F8C84]">ย้ายบัญชี (ไม่นับ)</p>
+              <p className="mt-0.5 text-[10.5px] text-[#7D7B74]">ย้ายบัญชี</p>
             </div>
           )}
-          <div className="card-sheet p-3.5 text-center">
-            <p className="text-[22px] font-bold text-[#F2F1ED] tabular-nums">
+          <div className="px-2 py-3 text-center">
+            <p className="text-[19px] font-semibold text-[#F3F2EE] tabular-nums">
               {stats.alreadyScanned + stats.skippedDuplicate}
             </p>
-            <p className="mt-0.5 text-[11px] font-medium text-[#8F8C84]">ซ้ำ / เคยอ่าน</p>
+            <p className="mt-0.5 text-[10.5px] text-[#7D7B74]">เคยอ่าน</p>
           </div>
-          <div className="card-sheet p-3.5 text-center">
-            <p className="text-[22px] font-bold text-[#6C6A64] tabular-nums">{stats.skippedNotSlip}</p>
-            <p className="mt-0.5 text-[11px] font-medium text-[#8F8C84]">ข้าม (ไม่ใช่สลิป)</p>
+          <div className="px-2 py-3 text-center">
+            <p className="text-[19px] font-semibold text-[#686660] tabular-nums">{stats.skippedNotSlip}</p>
+            <p className="mt-0.5 text-[10.5px] text-[#7D7B74]">ไม่ใช่สลิป</p>
           </div>
         </div>
       )}
@@ -1045,14 +1041,14 @@ export function AlbumSyncView({
       {/* Pending Review Receipt Cards — Grouped By Month */}
       {pending.length > 0 && (
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <h2 className="text-[15px] font-bold text-[#F2F1ED]">
-              พบสลิปใหม่ ({pending.length} ใบ)
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <h2 className="text-[14.5px] font-semibold text-[#F3F2EE]">
+              สลิปรอตรวจ ({pending.length})
             </h2>
             <button
               onClick={() => handleSaveBatchPending(pending)}
               disabled={savingAll}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#4CC38A] px-4 py-2 text-[12.5px] font-bold text-[#111211] transition hover:bg-[#5CD49B] active:scale-[0.98] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#4CC38A] px-3.5 py-1.5 text-[12px] font-semibold text-[#0D0E0D] transition hover:bg-[#5CD49B] active:scale-[0.98] disabled:opacity-50"
             >
               {savingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               บันทึกทั้งหมด ({pending.length})
@@ -1061,13 +1057,13 @@ export function AlbumSyncView({
 
           {/* Month filter pills when scanned slips span 2+ months */}
           {pendingMonthOptions.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
               <button
                 onClick={() => setPendingMonthFilter('all')}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition ${
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[11.5px] font-medium transition ${
                   effectivePendingMonth === 'all'
-                    ? 'bg-[#F2F1ED] text-[#111211]'
-                    : 'bg-[#1A1B1A] text-[#9E9B93] ring-1 ring-white/[0.08]'
+                    ? 'bg-[#F3F2EE] text-[#0D0E0D]'
+                    : 'border border-white/[0.06] bg-[#151615] text-[#8E8C85]'
                 }`}
               >
                 ทุกเดือน ({pending.length})
@@ -1076,10 +1072,10 @@ export function AlbumSyncView({
                 <button
                   key={m.monthKey}
                   onClick={() => setPendingMonthFilter(m.monthKey)}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold tabular-nums transition ${
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-[11.5px] font-medium tabular-nums transition ${
                     effectivePendingMonth === m.monthKey
-                      ? 'bg-[#4CC38A] text-[#111211]'
-                      : 'bg-[#1A1B1A] text-[#9E9B93] ring-1 ring-white/[0.08]'
+                      ? 'bg-[#F3F2EE] text-[#0D0E0D]'
+                      : 'border border-white/[0.06] bg-[#151615] text-[#8E8C85]'
                   }`}
                 >
                   {m.monthKey === 'unknown' ? 'ไม่ระบุ' : formatThaiShortMonthYear(m.monthKey)} ({m.count})
@@ -1090,29 +1086,28 @@ export function AlbumSyncView({
 
           <div className="space-y-5">
             {pendingByMonth.map((group) => (
-              <div key={group.monthKey} className="space-y-3">
-                {/* Month Group Banner */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#1D2320] px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-3.5 w-3.5 text-[#9E9B93]" />
-                    <span className="text-[13.5px] font-bold text-[#F2F1ED]">
+              <div key={group.monthKey} className="space-y-2.5">
+                {/* Minimal Typographic Month Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[13.5px] font-semibold text-[#F3F2EE]">
                       {group.monthKey === 'unknown'
                         ? 'ไม่ระบุเดือน'
                         : formatThaiMonthYear(group.monthKey)}
                     </span>
-                    <span className="rounded-full bg-white/[0.08] px-2 py-0.5 font-mono-num text-[11px] text-[#9E9B93]">
+                    <span className="font-mono-num text-[11px] text-[#686660]">
                       {group.items.length} ใบ
                     </span>
                   </div>
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-mono-num text-[12px] font-semibold text-[#C5C2BA]">
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono-num text-[12px] text-[#8E8C85]">
                       รวม {formatTHB(group.subtotal)}
                     </span>
                     {pendingByMonth.length > 1 && (
                       <button
                         onClick={() => handleSaveBatchPending(group.items)}
                         disabled={savingAll}
-                        className="rounded-full bg-[#2A332E] px-3 py-1 text-[11.5px] font-semibold text-[#6EE7B7] hover:bg-[#334039]"
+                        className="text-[11.5px] font-medium text-[#4CC38A] hover:underline"
                       >
                         บันทึกเดือนนี้
                       </button>
@@ -1120,35 +1115,35 @@ export function AlbumSyncView({
                   </div>
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {group.items.map((item) => {
                     const catList = categories.filter((c) => c.type === item.type);
                     const cat = catMap.get(item.category_id);
                     return (
-                      <div key={item.mediaId} className="card-sheet p-4">
-                        <div className="flex gap-3.5">
+                      <div key={item.mediaId} className="card-sheet p-3.5 sm:p-4">
+                        <div className="flex gap-3">
                           {item.previewUrl ? (
                             <img
                               src={item.previewUrl}
                               alt={item.title}
                               onClick={() => setZoomImgUrl(item.previewUrl)}
-                              className="h-24 w-[68px] shrink-0 cursor-zoom-in rounded-xl border border-white/10 object-cover"
+                              className="h-24 w-[64px] shrink-0 cursor-zoom-in rounded-xl ring-1 ring-white/10 object-cover"
                             />
                           ) : (
-                            <div className="flex h-24 w-[68px] shrink-0 items-center justify-center rounded-xl bg-[#242624] text-[#6C6A64]">
+                            <div className="flex h-24 w-[64px] shrink-0 items-center justify-center rounded-xl bg-[#1C1E1C] text-[#5D5B55]">
                               <ImageIcon className="h-5 w-5" />
                             </div>
                           )}
 
                           <div className="min-w-0 flex-1 space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex items-center justify-between gap-1.5">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <BankBadge bank={item.parsed.bank || item.albumName} size="sm" showFullLabel />
-                                <span className="font-mono-num text-[11px] text-[#8F8C84]">
+                                <BankBadge bank={item.parsed.bank || item.albumName} size="xs" showFullLabel />
+                                <span className="font-mono-num text-[11px] text-[#7D7B74]">
                                   {formatThaiDate(item.parsed.transaction_date)} {item.parsed.transaction_time}
                                 </span>
                                 {(item.parsed.from_account || item.parsed.to_account) && (
-                                  <span className="rounded-md bg-[#222422] px-1.5 py-0.5 font-mono-num text-[10px] text-[#8F8C84]">
+                                  <span className="font-mono-num text-[10.5px] text-[#686660]">
                                     {item.parsed.from_account ? `•${item.parsed.from_account}` : '?'} →{' '}
                                     {item.parsed.to_account ? `•${item.parsed.to_account}` : '?'}
                                   </span>
@@ -1156,7 +1151,7 @@ export function AlbumSyncView({
                               </div>
                               <button
                                 onClick={() => handleDismissPending(item)}
-                                className="rounded-full p-1 text-[#6C6A64] hover:bg-[#262826] hover:text-[#F2F1ED]"
+                                className="rounded-full p-1 text-[#686660] hover:bg-white/[0.06] hover:text-[#F3F2EE]"
                                 aria-label="ข้ามรูปนี้"
                               >
                                 <X className="h-4 w-4" />
@@ -1172,10 +1167,10 @@ export function AlbumSyncView({
                                     prev.map((p) => (p.mediaId === item.mediaId ? { ...p, title: e.target.value } : p))
                                   )
                                 }
-                                className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-[#222422] px-3 py-1.5 text-[13.5px] font-semibold text-[#F2F1ED] outline-none focus:border-white/30"
+                                className="min-w-0 flex-1 rounded-xl border border-white/[0.06] bg-[#1C1E1C] px-3 py-1.5 text-[13px] font-medium text-[#F3F2EE] outline-none focus:border-white/25"
                               />
-                              <div className="relative flex w-full items-center sm:w-36">
-                                <span className="pointer-events-none absolute left-3 text-[13px] font-semibold text-[#6C6A64]">
+                              <div className="relative flex w-full items-center sm:w-32">
+                                <span className="pointer-events-none absolute left-3 text-[12.5px] text-[#686660]">
                                   ฿
                                 </span>
                                 <input
@@ -1188,12 +1183,12 @@ export function AlbumSyncView({
                                       prev.map((p) => (p.mediaId === item.mediaId ? { ...p, amount: e.target.value } : p))
                                     )
                                   }
-                                  className={`w-full rounded-xl border border-white/[0.08] bg-[#222422] py-1.5 pl-7 pr-3 text-right text-[16px] font-bold tabular-nums outline-none focus:border-white/30 ${
+                                  className={`w-full rounded-xl border border-white/[0.06] bg-[#1C1E1C] py-1.5 pl-7 pr-3 text-right text-[15px] font-semibold tabular-nums outline-none focus:border-white/25 ${
                                     item.type === 'income'
                                       ? 'text-[#4CC38A]'
                                       : item.type === 'transfer'
-                                        ? 'text-[#8F8C84]'
-                                        : 'text-[#F2F1ED]'
+                                        ? 'text-[#8E8C85]'
+                                        : 'text-[#F3F2EE]'
                                   }`}
                                 />
                               </div>
@@ -1201,7 +1196,7 @@ export function AlbumSyncView({
 
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <CategoryIcon icon={cat?.icon || 'tag'} color={cat?.color || '#9E9B93'} size="xs" />
+                                <CategoryIcon icon={cat?.icon || 'tag'} color={cat?.color || '#8E8C85'} size="xs" />
                                 <select
                                   value={item.type}
                                   onChange={(e) => {
@@ -1213,11 +1208,11 @@ export function AlbumSyncView({
                                       )
                                     );
                                   }}
-                                  className="rounded-xl bg-[#242624] px-2.5 py-1.5 text-[12px] font-semibold text-[#F2F1ED] outline-none"
+                                  className="rounded-lg bg-[#1C1E1C] px-2 py-1 text-[11.5px] font-medium text-[#E5E4DF] outline-none"
                                 >
                                   <option value="expense">รายจ่าย</option>
                                   <option value="income">รายรับ</option>
-                                  <option value="transfer">ย้ายบัญชี (ไม่นับยอด)</option>
+                                  <option value="transfer">ย้ายบัญชี</option>
                                 </select>
                                 <select
                                   value={item.category_id}
@@ -1228,7 +1223,7 @@ export function AlbumSyncView({
                                       )
                                     )
                                   }
-                                  className="rounded-xl bg-[#242624] px-2.5 py-1.5 text-[12px] font-medium text-[#F2F1ED] outline-none"
+                                  className="rounded-lg bg-[#1C1E1C] px-2 py-1 text-[11.5px] text-[#E5E4DF] outline-none"
                                 >
                                   {catList.map((c) => (
                                     <option key={c.id} value={c.id}>
@@ -1243,14 +1238,14 @@ export function AlbumSyncView({
                                   type="button"
                                   onClick={() => handleMarkSelfTransferAndLearn(item)}
                                   title="ทำเครื่องหมายว่าย้ายบัญชีตัวเอง (ไม่นับยอดและจำบัญชีนี้ไว้)"
-                                  className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#242624] px-3 py-1.5 text-[11.5px] font-semibold text-[#C5C2BA] transition hover:bg-[#303230] hover:text-[#F2F1ED]"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#1C1E1C] px-2.5 py-1.5 text-[11.5px] font-medium text-[#C5C2BA] transition hover:bg-[#262826] hover:text-[#F3F2EE]"
                                 >
-                                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                                  <ArrowLeftRight className="h-3 w-3" />
                                   ย้ายบัญชี
                                 </button>
                                 <button
                                   onClick={() => handleConfirmPending(item)}
-                                  className="inline-flex items-center gap-1 rounded-xl bg-[#F2F1ED] px-4 py-1.5 text-[12px] font-bold text-[#111211] transition hover:bg-white"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#F3F2EE] px-3.5 py-1.5 text-[11.5px] font-semibold text-[#0D0E0D] transition hover:bg-white"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                   บันทึก
@@ -1274,21 +1269,21 @@ export function AlbumSyncView({
         <section className="card-sheet overflow-hidden">
           <button
             onClick={() => setShowSkipped((v) => !v)}
-            className="flex w-full items-center justify-between px-4 py-3 text-left text-[12.5px] font-semibold text-[#9E9B93]"
+            className="flex w-full items-center justify-between px-4 py-3 text-left text-[12px] font-medium text-[#8E8C85]"
           >
             <span className="inline-flex items-center gap-2">
               {skippedList.every((s) => s.isSelfTransfer) ? (
-                <ArrowLeftRight className="h-4 w-4 text-[#9E9B93]" />
+                <ArrowLeftRight className="h-3.5 w-3.5 text-[#8E8C85]" />
               ) : (
-                <AlertCircle className="h-4 w-4 text-[#E5B24C]" />
+                <AlertCircle className="h-3.5 w-3.5 text-[#D9A74A]" />
               )}
-              รูปที่ข้ามไว้ ({skippedList.length} รูป)
+              รูปที่ข้ามไว้ ({skippedList.length})
             </span>
             {showSkipped ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
 
           {showSkipped && (
-            <div className="divide-y divide-white/[0.06] border-t border-white/[0.06] px-4 pb-3">
+            <div className="divide-y divide-white/[0.05] border-t border-white/[0.05] px-4 pb-2">
               {skippedList.map((s) => (
                 <div key={s.mediaId} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="flex min-w-0 items-center gap-3">
@@ -1297,25 +1292,25 @@ export function AlbumSyncView({
                         src={s.previewUrl}
                         alt=""
                         onClick={() => setZoomImgUrl(s.previewUrl)}
-                        className="h-12 w-9 shrink-0 cursor-zoom-in rounded-lg object-cover"
+                        className="h-11 w-8 shrink-0 cursor-zoom-in rounded-lg object-cover"
                       />
                     ) : (
-                      <span className="flex h-12 w-9 shrink-0 items-center justify-center rounded-lg bg-[#242624] text-[#6C6A64]">
+                      <span className="flex h-11 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1C1E1C] text-[#5D5B55]">
                         <ImageIcon className="h-4 w-4" />
                       </span>
                     )}
                     <div className="min-w-0">
-                      <p className="truncate text-[12.5px] font-semibold text-[#F2F1ED]">
+                      <p className="truncate text-[12.5px] font-medium text-[#F3F2EE]">
                         {s.albumName} · {s.displayName}
                       </p>
-                      <p className={`text-[11.5px] ${s.isSelfTransfer ? 'text-[#9E9B93]' : 'text-[#E5B24C]'}`}>
+                      <p className={`text-[11px] ${s.isSelfTransfer ? 'text-[#8E8C85]' : 'text-[#D9A74A]'}`}>
                         {s.reason}
                       </p>
                     </div>
                   </div>
                   <button
                     onClick={() => promoteSkippedToPending(s)}
-                    className="shrink-0 rounded-xl bg-[#262826] px-3 py-1.5 text-[11.5px] font-semibold text-[#F2F1ED] hover:bg-[#323432]"
+                    className="shrink-0 rounded-lg bg-[#222422] px-3 py-1.5 text-[11px] font-medium text-[#F3F2EE] hover:bg-[#2C2E2C]"
                   >
                     {s.isSelfTransfer ? 'ดู/จดเก็บ' : 'จดเอง'}
                   </button>
@@ -1326,17 +1321,17 @@ export function AlbumSyncView({
         </section>
       )}
 
-      {/* Visual 2-Column Photo Album Cover Grid */}
+      {/* Clean 2-Column Photo Album Cover Grid */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex items-center justify-between px-0.5">
           <div>
-            <h2 className="text-[15px] font-bold text-[#F2F1ED]">เลือกอัลบั้มสลิปในเครื่อง</h2>
-            <p className="text-[11.5px] text-[#8F8C84]">แตะที่ปกอัลบั้มเพื่อเลือกให้อ่านอัตโนมัติ</p>
+            <h2 className="text-[14.5px] font-semibold text-[#F3F2EE]">เลือกอัลบั้มสลิป</h2>
+            <p className="text-[11.5px] text-[#7D7B74]">แตะที่ปกอัลบั้มเพื่อให้ระบบสแกนอัตโนมัติ</p>
           </div>
           {isAndroid && (
             <button
               onClick={refreshAndroidAlbums}
-              className="rounded-full border border-white/10 bg-[#1A1B1A] px-3 py-1.5 text-[12px] font-semibold text-[#9E9B93] hover:text-[#F2F1ED]"
+              className="rounded-full border border-white/[0.08] bg-[#151615] px-3 py-1.5 text-[11.5px] font-medium text-[#8E8C85] hover:text-[#F3F2EE]"
             >
               รีเฟรช
             </button>
@@ -1344,28 +1339,28 @@ export function AlbumSyncView({
         </div>
 
         {loadingAlbums ? (
-          <div className="card-sheet py-12 text-center text-[13px] text-[#6C6A64]">
+          <div className="card-sheet py-12 text-center text-[12.5px] text-[#5D5B55]">
             กำลังโหลดอัลบั้มรูปในเครื่อง...
           </div>
         ) : albums.length === 0 ? (
-          <div className="card-sheet px-6 py-12 text-center text-[13px] text-[#6C6A64]">
+          <div className="card-sheet px-6 py-12 text-center text-[12.5px] text-[#5D5B55]">
             {isAndroid
-              ? 'ยังไม่พบอัลบั้มรูปภาพ กดปุ่ม “อนุญาตเข้าถึงรูปภาพ” ด้านบนเพื่อเริ่มใช้งาน'
-              : 'แตะ “จำลอง 4 อัลบั้มธนาคาร” หรือ “เลือกโฟลเดอร์” ด้านบนเพื่อทดลอง'}
+              ? 'ยังไม่พบอัลบั้มรูปภาพ แตะ “อนุญาตเข้าถึงรูปภาพ” ด้านบนเพื่อเริ่มใช้งาน'
+              : 'แตะ “จำลอง 4 ธนาคาร” หรือ “เลือกโฟลเดอร์” ด้านบนเพื่อทดลอง'}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
             {albums.map((album) => {
               const checked = config.watchedBucketIds.includes(album.bucketId);
               return (
                 <button
                   key={album.bucketId}
                   onClick={() => toggleWatchAlbum(album.bucketId)}
-                  className={`group relative overflow-hidden rounded-[20px] bg-[#1A1B1A] text-left transition active:scale-[0.98] ${
-                    checked ? 'ring-2 ring-[#4CC38A]' : 'ring-1 ring-white/[0.08]'
+                  className={`group relative overflow-hidden rounded-[16px] bg-[#151615] text-left transition active:scale-[0.98] ${
+                    checked ? 'ring-2 ring-[#4CC38A]' : 'ring-1 ring-white/[0.06]'
                   }`}
                 >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#242624]">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1C1E1C]">
                     {album.coverDataUrl ? (
                       <img
                         src={album.coverDataUrl}
@@ -1373,33 +1368,33 @@ export function AlbumSyncView({
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[#5C5952]">
-                        <ImageIcon className="h-7 w-7" />
+                      <div className="flex h-full w-full items-center justify-center text-[#5D5B55]">
+                        <ImageIcon className="h-6 w-6" />
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
 
-                    <div className="absolute left-2.5 top-2.5">
+                    <div className="absolute left-2 top-2">
                       {album.isLikelySlipAlbum && (
                         <BankBadge bank={album.name} size="xs" showFullLabel />
                       )}
                     </div>
 
                     <span
-                      className={`absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full transition ${
+                      className={`absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full transition ${
                         checked
-                          ? 'bg-[#4CC38A] text-[#111211] shadow'
-                          : 'border border-white/60 bg-black/40 text-transparent backdrop-blur-[2px]'
+                          ? 'bg-[#4CC38A] text-[#0D0E0D]'
+                          : 'border border-white/50 bg-black/35 text-transparent'
                       }`}
                     >
-                      <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                      <Check className="h-3 w-3" strokeWidth={3} />
                     </span>
 
-                    <div className="absolute inset-x-2.5 bottom-2.5 flex items-end justify-between gap-2 text-[#F2F1ED]">
-                      <span className="truncate text-[13px] font-bold drop-shadow-xs">
+                    <div className="absolute inset-x-2.5 bottom-2 flex items-end justify-between gap-2 text-[#F3F2EE]">
+                      <span className="truncate text-[12.5px] font-semibold">
                         {album.name}
                       </span>
-                      <span className="shrink-0 rounded-full bg-black/55 px-2 py-0.5 font-mono-num text-[10.5px] font-medium backdrop-blur-[2px]">
+                      <span className="shrink-0 font-mono-num text-[10.5px] text-white/75">
                         {album.count}
                       </span>
                     </div>
@@ -1411,7 +1406,7 @@ export function AlbumSyncView({
         )}
 
         {scannedCount > 0 && (
-          <div className="flex items-center justify-between px-1 pt-1 text-[11.5px] text-[#8F8C84]">
+          <div className="flex items-center justify-between px-0.5 pt-1 text-[11.5px] text-[#7D7B74]">
             <span>จดจำรูปที่เคยสแกนแล้ว {scannedCount} รูป</span>
             <button
               onClick={() => {
@@ -1419,7 +1414,7 @@ export function AlbumSyncView({
                 setScannedCount(0);
                 onNotify('ล้างประวัติสแกนแล้ว สามารถสแกนซ้ำได้', 'info');
               }}
-              className="font-medium text-[#C5C2BA] underline underline-offset-2 hover:text-[#F2F1ED]"
+              className="text-[#9E9B93] underline underline-offset-2 hover:text-[#F3F2EE]"
             >
               รีเซ็ตประวัติ
             </button>
@@ -1430,12 +1425,12 @@ export function AlbumSyncView({
       {zoomImgUrl && (
         <div
           onClick={() => setZoomImgUrl(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-5"
         >
           <button
             onClick={() => setZoomImgUrl(null)}
             aria-label="ปิดรูป"
-            className="absolute right-5 top-5 rounded-full bg-white/15 p-2 text-white"
+            className="safe-top absolute right-4 top-3 rounded-full bg-white/15 p-2 text-white"
           >
             <X className="h-5 w-5" />
           </button>
